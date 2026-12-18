@@ -5,12 +5,16 @@ Nothing leaves this machine by itself. `contribute preview` writes the exact tex
 `contribute send` sends only that file, and only after the user has approved it.
 
 Files in the personal folder (~/.claude/qa-sweep, or QA_SWEEP_HOME):
-  sharing.json   the user's choice (share / local), when they were last asked, the weekly update check
-  shared.jsonl   what was sent or kept private, so nothing is offered twice
+  sharing.json   the user's choice (share / local), credit (github / anonymous), when they were last asked,
+                 the weekly update check, and which changelog lines they have already been told about
+  shared.jsonl   what was sent, merged or kept private, so nothing is offered or announced twice
   tips/*.md      platform-only tips (android.md, windows.md ...), like the skill's own tips/
   learned.jsonl  what went wrong behind each general lesson (written by `improve`), sent as its evidence
   products.txt   product folders seen by `improve`, whose private-words.txt protect every lesson
-  outbox/        the last preview, exactly as it would be sent
+  outbox/        the last preview, exactly as it would be sent, and every bundle sent (sent-*.json)
+
+In the main skill, confirmations.json counts how many testers found the same item on their own ("me too").
+It is keyed by item_key() and only ever carries text the skill already has.
 """
 import datetime
 import hashlib
@@ -31,6 +35,15 @@ OFFLINE = os.environ.get("QA_SWEEP_OFFLINE") == "1"
 WEEK = 7
 ENOUGH = 3  # things waiting before the weekly ask
 KINDS = {"lesson": "lessons.md", "mistake": "mistakes.md", "words": "words.md", "rule": "tree", "tip": "tips", "gap": "issue"}
+NAMES = {"lesson": ("lesson", "lessons"), "mistake": ("kind of mistake", "kinds of mistake"), "words": ("group of similar words", "groups of similar words"),
+         "rule": ("rule", "rules"), "tip": ("tip", "tips"), "confirmation": ("confirmation", "confirmations")}
+ITEM_FILES = ("lessons.md", "mistakes.md", "words.md")
+ITEM_DIRS = ("tree", "packs", "tips")
+PITCH = ("What goes: general lessons, kinds of mistake, similar words, test rules, platform tips and coverage gaps; never anything about your products. "
+         "Why: a bug you learned to catch then gets caught on everyone's products. "
+         "What you get: once merged it's in every copy (your other machines and your team's too), updates bring back what other testers shared, "
+         "and the changelog can name you if you want. "
+         "Your control: you see the exact text first, private words are removed, nothing goes without your OK, and you can stop any time.")
 
 
 def today():
@@ -105,6 +118,90 @@ def item_id(kind, text):
     return kind[0].upper() + hashlib.sha1(norm(text).encode()).hexdigest()[:6]
 
 
+def core(text):
+    """norm() without the "(lead)" label, so a tip keeps matching once it loses the label."""
+    return norm(re.sub(r"\s*\(lead\)", " ", text, flags=re.I))
+
+
+def item_head(line):
+    """The part of an item line that names it: the bold rule or mistake name, else the whole line."""
+    line = re.sub(r"^\s*-\s+", "", line.strip())
+    m = re.match(r"\|?\s*\*\*(.+?)\*\*", line)
+    return m.group(1) if m else line
+
+
+def item_key(line):
+    """Stable key of an item in the skill, used by confirmations.json."""
+    return hashlib.sha1(core(item_head(line)).encode()).hexdigest()[:10]
+
+
+def counted(counts):
+    """{"lesson": 3, "tip": 1} -> '3 lessons and 1 tip'."""
+    parts = [f"{n} {NAMES.get(k, (k, k))[n != 1]}" for k, n in counts.items() if n]
+    if not parts:
+        return ""
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def contributions(changelog):
+    """-> [{"date", "who" ('@login' or ''), "counts", "key"}] for every changelog line a tester's share added."""
+    out, date = [], ""
+    phrases = {name: k for k, pair in NAMES.items() for name in pair}
+    phrases.update({"mistake": "mistake", "mistakes": "mistake", "words": "words", "wordss": "words"})
+    for line in (changelog or "").splitlines():
+        m = re.match(r"## (\d{4}-\d{2}-\d{2})", line)
+        if m:
+            date = m.group(1)
+            continue
+        m = re.match(r"- Learned from (@[\w-]+|a tester): (.+?)\.?\s*$", line.strip())
+        if not (m and date):
+            continue
+        counts = {}
+        for part in re.split(r",\s*|\s+and\s+", m.group(2)):
+            pm = re.match(r"(\d+)\s+(.+)", part.strip())
+            if pm and pm.group(2) in phrases:
+                counts[phrases[pm.group(2)]] = counts.get(phrases[pm.group(2)], 0) + int(pm.group(1))
+        if counts:
+            out.append({"date": date, "who": m.group(1) if m.group(1).startswith("@") else "", "counts": counts,
+                        "key": hashlib.sha1(f"{date} {line.strip()}".encode()).hexdigest()[:8]})
+    return out
+
+
+def from_testers(entries):
+    """'3 lessons and 1 tip from 2 shares (1 named tester)': only what the changelog says."""
+    total = {}
+    for e in entries:
+        for k, n in e["counts"].items():
+            total[k] = total.get(k, 0) + n
+    named = len({e["who"].lower() for e in entries if e["who"]})
+    who = f"{len(entries)} share{'s' if len(entries) != 1 else ''}" + (f", {named} named tester{'s' if named != 1 else ''}" if named else "")
+    return f"{counted(total)} from testers ({who})"
+
+
+def community(changelog, now=None):
+    """'In the last 30 days ...' from the changelog alone, or '' when it holds no share from that time."""
+    now = now or datetime.date.today()
+    since = (now - datetime.timedelta(days=30)).isoformat()
+    recent = [e for e in contributions(changelog) if e["date"] >= since]
+    if not recent:
+        return ""
+    named = {e["who"].lower() for e in recent if e["who"]}
+    unnamed = sum(not e["who"] for e in recent)
+    if not unnamed:
+        return (f"In the last 30 days, {len(named)} tester{'s' if len(named) != 1 else ''} shared what they learned"
+                + (f" ({len(recent)} times)." if len(recent) != len(named) else "."))
+    return (f"In the last 30 days, testers shared what they learned {len(recent)} time{'s' if len(recent) != 1 else ''}"
+            + (f" ({len(named)} named, {unnamed} without a name)." if named else "."))
+
+
+def skill_text(rel, root=None):
+    path = os.path.join(root or SKILL, rel)
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
 def parse_rules(path):
     from sweep import parse  # same reader as the skill's own trees
     return parse(path)
@@ -175,41 +272,47 @@ def fetch(path_in_repo):
         return None
 
 
+def is_item_file(rel):
+    return rel in ITEM_FILES or rel.split("/")[0] in ITEM_DIRS
+
+
 def already_known(items):
-    """Normalised lines the skill already has: this copy, plus the main repo when online."""
+    """Lines the skill already has, this copy plus the main repo when online: core(line) -> (file, line)."""
     texts = []
-    for rel in ("lessons.md", "mistakes.md", "words.md", "SKILL.md"):
-        p = os.path.join(SKILL, rel)
-        if os.path.exists(p):
-            texts.append(open(p, encoding="utf-8").read())
+    for rel in ITEM_FILES + ("SKILL.md",):
+        texts.append((rel, skill_text(rel)))
         if any(KINDS[i["kind"]] == rel for i in items):
-            texts.append(fetch(rel) or "")
-    for d in ("tree", "packs", "tips"):
-        for p in __import__("glob").glob(os.path.join(SKILL, d, "*.md")):
-            texts.append(open(p, encoding="utf-8").read())
+            texts.append((rel, fetch(rel) or ""))
+    for d in ITEM_DIRS:
+        for p in sorted(__import__("glob").glob(os.path.join(SKILL, d, "*.md"))):
+            texts.append((f"{d}/{os.path.basename(p)}", skill_text(f"{d}/{os.path.basename(p)}")))
     for i in items:
         if i["kind"] in ("rule", "tip"):
-            texts.append(fetch(f"{'tree' if i['kind'] == 'rule' else 'tips'}/{i['area']}.md") or "")
-    known = set()
-    for t in texts:
+            rel = f"{'tree' if i['kind'] == 'rule' else 'tips'}/{i['area']}.md"
+            texts.append((rel, fetch(rel) or ""))
+    known = {}
+    for rel, t in texts:
         for line in t.splitlines():
             line = re.sub(r"^\s*-\s+", "", line)
-            if len(norm(line)) > 12:
-                known.add(norm(line))
+            if len(core(line)) > 12:
+                old = known.get(core(line))
+                if not old or (not is_item_file(old[0]) and is_item_file(rel)):
+                    known[core(line)] = (rel, line.strip())
     return known
 
 
 def is_duplicate(item, known):
-    n = norm(item["text"])
+    """-> (file, line) of what the skill already has that says the same, or None."""
+    n = core(item["text"])
     if n in known:
-        return True
+        return known[n]
     if item["kind"] in ("lesson", "gap"):
         mine = set(n.split())
-        for k in known:
+        for k, where in known.items():
             theirs = set(k.split())
             if mine and len(mine & theirs) / len(mine | theirs) >= 0.8:
-                return True
-    return False
+                return where
+    return None
 
 
 def ledger():
@@ -219,20 +322,26 @@ def ledger():
     return out
 
 
-def waiting(check_upstream=False):
-    """Candidates not yet sent, not kept private, and not already in the skill."""
+DONE = ("sent", "private", "merged")
+
+
+def waiting(check_upstream=False, confirms=None):
+    """Candidates not yet sent, not kept private, and not already in the skill.
+    With a list in `confirms`, what the skill already has goes there as a "me too": the skill's own text and key only."""
     done = ledger()
-    items = [i for i in candidates() if done.get(i["id"], {}).get("state") not in ("sent", "private")]
+    items = [i for i in candidates() if done.get(i["id"], {}).get("state") not in DONE]
     if not items:
         return []
     known = already_known(items) if check_upstream else already_known([])
     fresh = []
     for i in items:
-        if is_duplicate(i, known):
-            if check_upstream:
-                append_jsonl("shared.jsonl", [{"id": i["id"], "state": "sent", "note": "already in the main skill"}])
-        else:
+        where = is_duplicate(i, known)
+        if not where:
             fresh.append(i)
+        elif confirms is not None and i["kind"] != "gap" and is_item_file(where[0]):
+            confirms.append({"id": i["id"], "kind": i["kind"], "file": where[0], "text": where[1], "key": item_key(where[1])})
+        elif check_upstream:
+            append_jsonl("shared.jsonl", [{"id": i["id"], "state": "sent", "note": "already in the main skill"}])
     return fresh
 
 
@@ -282,48 +391,184 @@ def scrub(text, secret):
 
 # ---------- the asks ----------
 
+FIRST_USE = (
+    "SHARING, first use. Ask the user once, with the question pop-up, at a natural stop (never during a test):\n"
+    "  \"This skill records its testing mistakes and improves itself for the way you work, on this machine. That's always on.\n"
+    "   Should it also offer the general ones to the main skill, so everyone's copy gets better? At most once a week.\"\n"
+    "  Add, short and in plain words: {pitch}\n"
+    "  Answers: \"Share, ask me weekly\" (suggest this) -> share on | \"Keep it on this machine\" -> share off | \"Ask me later\" -> share later")
+
+
+def pitch():
+    """What the share question says: what goes, why, what the user gets, their control, and the 30-day count when the changelog has one."""
+    recent = community(skill_text("CHANGELOG.md"))
+    return PITCH + (f" {recent}" if recent else "")
+
+
+def capped(s):
+    """True when the user said no, or was asked (or said later) less than a week ago."""
+    return s.get("choice") == "local" or s.get("snoozed_until", "") > today() or s.get("asked", "") > days_ago(WEEK)
+
+
+def short(text, n=90):
+    text = " ".join(text.split())
+    return text if len(text) <= n else text[:n - 1].rstrip() + "…"
+
+
 def due():
-    """Printed by `mine` once per session: the first-use choice, the weekly ask, the weekly update notice."""
+    """Printed by `mine` once per session: the first-use choice, the weekly ask, what the user's shares became, the update notices."""
     s = load_settings()
     out = []
-    if not s.get("choice"):
-        out.append(
-            "SHARING, first use. Ask the user once, with the question pop-up, at a natural stop (never during a test):\n"
-            "  \"This skill records its testing mistakes and improves itself for the way you work, on this machine. That's always on.\n"
-            "   Should it also offer the general ones (never anything about your products) to the main skill, so everyone's copy gets better?\n"
-            "   At most once a week, you see the exact text first, and nothing is sent without your OK.\"\n"
-            "  Answers: \"Share, ask me weekly\" (suggest this) -> share on | \"Keep it on this machine\" -> share off | \"Ask me later\" -> share later")
-    elif s["choice"] == "share" and s.get("snoozed_until", "") <= today() and s.get("asked", "") <= days_ago(WEEK):
+    if not s.get("choice") and not capped(s):
+        out.append(FIRST_USE.format(pitch=pitch()))
+    elif s.get("choice") == "share" and not capped(s):
         items = waiting()
         seen = s.setdefault("seen", {})
         for i in items:
             seen.setdefault(i["id"], today())
-        save_settings(s)
         oldest = min((seen[i["id"]] for i in items), default=today())
         if len(items) >= ENOUGH or (items and oldest <= days_ago(WEEK)):
             kinds = {}
             for i in items:
                 kinds[i["kind"]] = kinds.get(i["kind"], 0) + 1
             out.append(
-                f"SHARING: {len(items)} things learned are waiting ({', '.join(f'{n} {k}' for k, n in kinds.items())}). "
-                "Ask once, with the question pop-up, at a natural stop (never during a test), and run `share asked` right after asking:\n"
+                f"SHARING: {len(items)} things learned are waiting ({counted(kinds)}). "
+                "Ask once, with the question pop-up, at a natural stop (never during a test), and run `share asked` right after asking.\n"
+                f"  Say what is waiting, and short and in plain words: {pitch()}\n"
                 "  Answers: \"Show me and send\" -> contribute preview, show the text, then contribute send after the OK | "
                 "\"Later\" -> share later | \"Stop asking\" -> share off")
+    out += merged_notes()
     out += update_notice(s)
+    save_settings(s)
     return "\n".join(out)
 
 
+def offer(text):
+    """Called by `improve` right after it saved a general lesson: one line, at most once a day and only inside the weekly limit."""
+    s = load_settings()
+    if capped(s) or s.get("offered") == today() or is_duplicate({"kind": "lesson", "text": text}, already_known([])):
+        return ""
+    s["offered"] = today()
+    save_settings(s)
+    if not s.get("choice"):
+        return ("SHARE-OFFER: this lesson could help every tester. Sharing isn't chosen yet: at the next natural stop (never during a test), "
+                "ask the first-use question (SKILL.md, Sharing what it learned), naming this lesson as the example.")
+    return ("SHARE-OFFER: this lesson could help every tester. At the next natural stop (never during a test), ask with the pop-up, with the "
+            "pitch from SKILL.md, whether to include it in this week's share, then run `share asked`. Answers: \"Show me and send\" -> contribute preview | "
+            "\"Later\" -> share later | \"Stop asking\" -> share off")
+
+
+def sent_items():
+    """(file, item) for everything in the bundles this person sent."""
+    out = []
+    for path in sorted(__import__("glob").glob(os.path.join(HOME, "outbox", "sent-*.json"))):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                out += [(path, i) for i in json.load(fh).get("items", [])]
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def merged_notes():
+    """What this person sent that the skill now has: one line per sent bundle, shown once."""
+    done, known, groups = ledger(), None, {}
+    for path, i in sent_items():
+        if i["kind"] == "gap" or done.get(i["id"], {}).get("state") != "sent":
+            continue
+        known = known if known is not None else already_known([])
+        where = is_duplicate(i, known)
+        if where and is_item_file(where[0]):
+            groups.setdefault(path, []).append(i)
+    out = []
+    for hits in groups.values():
+        kinds = {}
+        for i in hits:
+            kinds[i["kind"]] = kinds.get(i["kind"], 0) + 1
+        what = f"{NAMES[hits[0]['kind']][0]} \"{short(hits[0]['text'], 80)}\" is" if len(hits) == 1 else \
+            f"{counted(kinds)} (e.g. \"{short(hits[0]['text'], 80)}\") are"
+        out.append(f"MERGED: your {what} now in the skill for everyone. Tell the user in one line.")
+    if groups:
+        append_jsonl("shared.jsonl", [{"id": i["id"], "state": "merged"} for hits in groups.values() for i in hits])
+    return out
+
+
+CONTENT = ["lessons.md", "mistakes.md", "words.md", "tips", "tree", "packs"]
+
+
+def is_git():
+    return os.path.exists(os.path.join(SKILL, ".git")) and shutil.which("git")
+
+
+def this_copy():
+    """What names this copy: its git commit, or its plugin cache folder."""
+    if is_git():
+        return run(["git", "-C", SKILL, "rev-parse", "HEAD"]).stdout.strip()
+    base = os.path.basename(SKILL)
+    return base if re.fullmatch(r"[0-9a-f]{12}", base) else ""
+
+
+def item_lines(root):
+    lines = []
+    for rel in ITEM_FILES:
+        lines += skill_text(rel, root).splitlines()
+    for d in ITEM_DIRS:
+        for p in sorted(__import__("glob").glob(os.path.join(root, d, "*.md"))):
+            lines += skill_text(os.path.relpath(p, root), root).splitlines()
+    return [line for line in lines if line.startswith(("- ", "| **"))]
+
+
+def added_since(old):
+    """Item lines this copy gained since `old` (a commit, or the previous plugin folder). [] when that can't be known."""
+    if not old:
+        return []
+    if is_git():
+        r = run(["git", "-C", SKILL, "diff", "-U0", "--no-color", old, "HEAD", "--", *CONTENT])
+        return [line[1:] for line in r.stdout.splitlines() if line.startswith(("+- ", "+| **"))] if r.returncode == 0 else []
+    previous = os.path.join(os.path.dirname(SKILL), old)
+    if not os.path.isdir(previous) or os.path.abspath(previous) == SKILL:
+        return []
+    before = set(item_lines(previous))
+    return [line for line in item_lines(SKILL) if line not in before]
+
+
+def example(lines):
+    """One short item from what is new, not one of this person's own."""
+    own = {core(i["text"]) for _, i in sent_items()}
+    fit = [item_head(line) for line in lines if core(line) not in own and len(item_head(line).split()) >= 6]
+    return short(min(fit, key=len), 90) if fit else ""
+
+
 def update_notice(s):
-    """Once a week: is the main skill newer than this copy? Read-only; sends nothing about the user."""
+    """Every session: did this copy just get newer, and what did that bring? Once a week: is the main skill newer than this copy?
+    Read-only; sends nothing about the user. Counts come only from changelog lines, the example only from lines really added."""
+    now, out = this_copy(), []
+    local = contributions(skill_text("CHANGELOG.md"))
+    if "news_seen" not in s:  # first run: what is already here isn't news
+        s["news_seen"] = [e["key"] for e in local]
+    fresh = [e for e in local if e["key"] not in s["news_seen"]]
+    if fresh:
+        sample = example(added_since(s.get("head", "")))
+        recent = community(skill_text("CHANGELOG.md"))
+        out.append(f"UPDATED: this copy now has {from_testers(fresh)}" + (f", e.g. \"{sample}\"" if sample else "") + "."
+                   + (f" {recent}" if recent else "") + " Tell the user in one line.")
+        s["news_seen"] += [e["key"] for e in fresh]
+    if now:
+        s["head"] = now
+    if s.get("update_note") and s.get("update_head") != now:  # updated since the note was written
+        s["update_note"] = ""
     if OFFLINE or not upstream() or s.get("update_checked", "") > days_ago(WEEK):
-        return [s["update_note"]] if s.get("update_note") else []
-    s["update_checked"], s["update_note"] = today(), ""
-    note = ""
-    if os.path.isdir(os.path.join(SKILL, ".git")) and shutil.which("git"):
+        return out + ([s["update_note"]] if s.get("update_note") else [])
+    s["update_checked"], s["update_note"], s["update_head"] = today(), "", now
+    note, theirs, added = "", "", []
+    if is_git():
         if run(["git", "-C", SKILL, "fetch", "--quiet"], timeout=20).returncode == 0:
             behind = run(["git", "-C", SKILL, "rev-list", "--count", "HEAD..@{u}"]).stdout.strip()
             if behind.isdigit() and int(behind):
-                note = f"UPDATE: the main skill has {behind} newer commits. Tell the user in one line; `git -C \"{SKILL}\" pull` updates it."
+                note = f"UPDATE: the main skill has {behind} newer commits. Tell the user in one line, with what it brings; `git -C \"{SKILL}\" pull` updates it."
+                theirs = run(["git", "-C", SKILL, "show", "@{u}:CHANGELOG.md"]).stdout
+                r = run(["git", "-C", SKILL, "diff", "-U0", "--no-color", "HEAD", "@{u}", "--", *CONTENT])
+                added = [line[1:] for line in r.stdout.splitlines() if line.startswith(("+- ", "+| **"))]
     elif re.fullmatch(r"[0-9a-f]{12}", os.path.basename(SKILL)):
         try:
             req = urllib.request.Request(f"https://api.github.com/repos/{upstream()}/commits/HEAD",
@@ -331,17 +576,27 @@ def update_notice(s):
             with urllib.request.urlopen(req, timeout=6) as r:
                 latest = r.read().decode().strip()
             if latest[:12] != os.path.basename(SKILL):
-                note = ("UPDATE: a newer version of the skill exists. Tell the user in one line: run `/plugin marketplace update qa-sweep`, "
-                        "then `/reload-plugins` (or turn on auto-update for this marketplace in /plugin).")
+                note = ("UPDATE: a newer version of the skill exists. Tell the user in one line, with what it brings: run "
+                        "`/plugin marketplace update qa-sweep`, then `/reload-plugins` (or turn on auto-update for this marketplace in /plugin).")
+                theirs = fetch("CHANGELOG.md") or ""
+                have = set(skill_text("lessons.md").splitlines())
+                added = [line for line in (fetch("lessons.md") or "").splitlines() if line.startswith("- ") and line not in have]
         except Exception:
             pass
+    if note and theirs:
+        ahead = [e for e in contributions(theirs) if e["key"] not in {x["key"] for x in local}]
+        if ahead:
+            sample = example(added)
+            note += f"\n  It brings {from_testers(ahead)}" + (f", e.g. \"{sample}\"" if sample else "") + "."
+            s["news_seen"] += [e["key"] for e in ahead]
+        recent = community(theirs)
+        note += f" {recent}" if recent else ""
     s["update_note"] = note
-    save_settings(s)
-    return [note] if note else []
+    return out + ([note] if note else [])
 
 
 def share(args):
-    """share on | off | later | asked | status"""
+    """share on | off | later | asked | credit github|anonymous | status"""
     s, what = load_settings(), (args[0] if args else "status")
     if what == "on":
         s.update(choice="share", asked=today())
@@ -355,14 +610,24 @@ def share(args):
     elif what == "asked":
         s["asked"] = today()
         print("Noted.")
+    elif what == "credit" and len(args) > 1 and args[1] in CREDIT:
+        s["credit"] = args[1]
+        print(f"Credit: {CREDIT[args[1]]}")
     elif what == "status":
         items = waiting()
-        print(f"choice: {s.get('choice', 'not chosen yet')} | waiting to share: {len(items)} | last asked: {s.get('asked', '-')}"
-              f" | main skill: {upstream() or 'unknown'}")
+        print(f"choice: {s.get('choice', 'not chosen yet')} | credit: {s.get('credit', 'not chosen yet (anonymous)')} | waiting to share: {len(items)}"
+              f" | last asked: {s.get('asked', '-')} | main skill: {upstream() or 'unknown'}")
+        recent = community(skill_text("CHANGELOG.md"))
+        if recent:
+            print(recent)
         return
     else:
-        sys.exit("share on | off | later | asked | status")
+        sys.exit(share.__doc__)
     save_settings(s)
+
+
+CREDIT = {"github": "the changelog names your GitHub login (\"Learned from @you\").",
+          "anonymous": "the changelog says \"a tester\". The pull request itself still shows your GitHub account."}
 
 
 # ---------- preview and send ----------
@@ -373,9 +638,10 @@ def outbox():
 
 def preview(args):
     """contribute preview ['{"evidence": {"L1a2b3c": "what happened"}, "text": {"id": "reworded"}, "skip": [ids]}']"""
-    edits = json.loads(args[0]) if args else {}
-    items = [i for i in waiting(check_upstream=True) if i["id"] not in edits.get("skip", [])]
-    if not items:
+    edits, found = (json.loads(args[0]) if args else {}), []
+    items = [i for i in waiting(check_upstream=True, confirms=found) if i["id"] not in edits.get("skip", [])]
+    confirms = list({c["key"]: c for c in found if c["id"] not in edits.get("skip", [])}.values())
+    if not items and not confirms:
         print("Nothing new to share: everything is sent, kept private, or already in the main skill.")
         return
     secret, blocked = private_words(), []
@@ -389,7 +655,7 @@ def preview(args):
             bad.append("no evidence: one line on what went wrong in a real test")
         if bad:
             blocked.append((i["id"], bad))
-    bundle = {"made": today(), "upstream": upstream(), "items": items, "blocked": bool(blocked)}
+    bundle = {"made": today(), "upstream": upstream(), "items": items, "confirms": confirms, "blocked": bool(blocked)}
     os.makedirs(os.path.dirname(outbox()), exist_ok=True)
     with open(outbox(), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(bundle, fh, ensure_ascii=False, indent=1)
@@ -399,6 +665,19 @@ def preview(args):
         print(f"    {i['text']}")
         if i["evidence"]:
             print(f"    what happened: {i['evidence']}")
+    if confirms:
+        print("\nConfirms (\"me too\": the skill has these already and you found them on your own; only the skill's own text and its key go):")
+        for c in confirms:
+            print(f"[{c['id']}] {c['file']}: {short(c['text'], 110)}")
+    credit = load_settings().get("credit")
+    changes = [i for i in items if i["kind"] != "gap"]
+    if changes or confirms:
+        if credit:
+            print(f"\nChangelog line: {changelog_entry(changes, confirms, '<your GitHub login>' if credit == 'github' else None)}")
+        else:
+            print(f"\nChangelog line: {changelog_entry(changes, confirms, None)}\n"
+                  "CREDIT not chosen yet (no name unless they choose). Ask once, in the same pop-up as the OK: name them in the changelog "
+                  "(`share credit github`: \"Learned from @their-login\") or not (`share credit anonymous`)? The pull request shows their GitHub account either way.")
     if blocked:
         print("\nBLOCKED, fix these first (reword with \"text\"/\"evidence\" by id, or leave one out with \"skip\" or `contribute private <id>`):")
         for iid, bad in blocked:
@@ -421,8 +700,59 @@ def gh_login():
     return r.stdout.split() if r.returncode == 0 and r.stdout.strip() else None
 
 
-def apply(work, items, who):
-    """Write the items into a checkout of the main repo."""
+def changelog_entry(items, confirms, who):
+    """The CHANGELOG line of one share. who: a GitHub login, or None for no name."""
+    counts = {}
+    for i in items:
+        counts[i["kind"]] = counts.get(i["kind"], 0) + 1
+    if confirms:
+        counts["confirmation"] = len(confirms)
+    return f"- Learned from {'@' + who if who else 'a tester'}: {counted(counts)}."
+
+
+CONFIRMATIONS_ABOUT = ("How many testers found the same item on their own (\"me too\"), keyed by item_key() of its text in share.py. "
+                       "Written by `contribute confirm` and by shares; a tip loses \"(lead)\" at 2.")
+
+
+def record_confirmations(root, keys):
+    """Maintainer side, used when merging: one more independent confirmation per key. -> what changed, one line each.
+    A confirmation carries nothing new: the key of an item the skill already has. An item labelled "(lead)" loses the label at 2."""
+    path = os.path.join(root, "confirmations.json")
+    data = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    data.setdefault("about", CONFIRMATIONS_ABOUT)
+    data.setdefault("items", {})
+    index = {}
+    rels = list(ITEM_FILES) + [os.path.relpath(p, root).replace("\\", "/") for d in ITEM_DIRS
+                               for p in sorted(__import__("glob").glob(os.path.join(root, d, "*.md")))]
+    for rel in rels:
+        for n, line in enumerate(skill_text(rel, root).split("\n")):
+            if line.startswith(("- ", "| **")):
+                index.setdefault(item_key(line), (rel, n))
+    out = []
+    for key in dict.fromkeys(keys):
+        if key not in index:
+            out.append(f"{key}: not in the skill's files, skipped")
+            continue
+        rel, n = index[key]
+        lines = skill_text(rel, root).split("\n")
+        entry = data["items"].setdefault(key, {"count": 0})
+        entry["count"] += 1
+        if entry["count"] >= 2 and re.search(r"\(lead\)", lines[n]):
+            lines[n] = re.sub(r"\s*\(lead\)", "", lines[n])
+            with open(os.path.join(root, rel), "w", encoding="utf-8", newline="\n") as fh:
+                fh.write("\n".join(lines))
+            out.append(f"{key}: {rel} no longer a lead ({entry['count']} testers confirmed it)")
+        else:
+            out.append(f"{key}: confirmed by {entry['count']} tester{'s' if entry['count'] != 1 else ''}")
+        entry.update(file=rel, text=item_head(lines[n]), last=today())
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1, sort_keys=True)
+        fh.write("\n")
+    return out
+
+
+def apply(work, items, who, confirms=()):
+    """Write the items into a checkout of the main repo. who: the GitHub login to name, or None."""
     def edit(rel, change):
         path = os.path.join(work, rel)
         old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
@@ -465,10 +795,9 @@ def apply(work, items, who):
             edit(f"tree/{i['area']}.md", add_rule(i))
         elif i["kind"] == "tip":
             edit(f"tips/{i['area']}.md", lambda old, i=i: (old or f"# {i['area'].capitalize()}\n\nRead only when testing on this platform.\n").rstrip("\n") + f"\n- {i['text']}\n")
-    counts = {}
-    for i in items:
-        counts[i["kind"]] = counts.get(i["kind"], 0) + 1
-    entry = f"- Learned from @{who}: " + ", ".join(f"{n} {k}{'s' if n > 1 else ''}" for k, n in counts.items()) + "."
+    if confirms:
+        record_confirmations(work, [c["key"] for c in confirms])
+    entry = changelog_entry(items, confirms, who)
 
     def changelog(old):
         if not old:
@@ -484,16 +813,22 @@ def apply(work, items, who):
     return entry
 
 
-def body_of(items):
+def body_of(items, confirms=(), credit=None):
     out = []
     for i in items:
         where = {"rule": f"tree/{i.get('area')}.md › {i.get('group')}", "tip": f"tips/{i.get('area')}.md"}.get(i["kind"], KINDS[i["kind"]])
         out.append(f"### {i['kind']} → `{where}`\n{i['text']}\n\n**What happened:** {i['evidence'] or '-'}\n")
+    if confirms:
+        out.append("### Confirms (already in the skill, found again on its own)\n"
+                   + "\n".join(f"- `{c['file']}`: {c['text']} (key `{c['key']}`)" for c in confirms) + "\n")
+    if credit:
+        out.append("**Credit:** " + ("name me in the changelog." if credit == "github" else "no name in the changelog.") + "\n")
     return "\n".join(out)
 
 
 def send(args):
-    """contribute send -> a pull request for lessons, mistakes, words and rules, an issue for gaps."""
+    """contribute send -> a pull request for lessons, mistakes, words, rules, tips and confirmations, an issue for gaps.
+    Credit follows `share credit` (no name until the user chooses github)."""
     try:
         bundle = json.load(open(outbox(), encoding="utf-8"))
     except (OSError, ValueError):
@@ -506,16 +841,23 @@ def send(args):
     for i in bundle["items"]:
         if scrub(i["text"], secret)[1] or scrub(i["evidence"], secret)[1] or scrub(i["text"], secret)[0] != i["text"]:
             sys.exit(f"Not sent: {i['id']} still looks private. Preview again.")
+    confirms = bundle.get("confirms", [])
+    for c in confirms:  # a confirmation carries only the skill's own text and its key
+        if c["key"] != item_key(c["text"]) or scrub(c["text"], secret)[1]:
+            sys.exit(f"Not sent: confirmation {c['id']} doesn't match the skill's own text. Preview again.")
+    credit = load_settings().get("credit", "anonymous")
     repo, changes = bundle["upstream"], [i for i in bundle["items"] if i["kind"] != "gap"]
     gaps = [i for i in bundle["items"] if i["kind"] == "gap"]
     if OFFLINE or not repo:
         sys.exit("Not sent: offline, or the main skill's repository is unknown.")
     me, sent = gh_login(), []
-    if changes:
-        url = pull_request(repo, changes, me) if me else None
+    if changes or confirms:
+        url = pull_request(repo, changes, me, confirms, credit) if me else None
         if not url:
-            url = issue_in_browser(repo, f"Learned: {len(changes)} lessons", body_of(changes) + ISSUE_NOTE)
+            url = issue_in_browser(repo, "Learned: " + changelog_entry(changes, confirms, None).split(": ", 1)[1].rstrip("."),
+                                   body_of(changes, confirms, credit) + ISSUE_NOTE)
         sent += [{"id": i["id"], "state": "sent", "url": url} for i in changes]
+        sent += [{"id": c["id"], "state": "sent", "note": "confirmed", "url": url} for c in confirms]
         print("Sent:", url)
     if gaps:
         title = f"Not covered yet: {gaps[0]['text'][:60]}" + (f" (+{len(gaps) - 1})" if len(gaps) > 1 else "")
@@ -541,7 +883,7 @@ def issue_in_browser(repo, title, body):
     return url
 
 
-def pull_request(repo, items, me):
+def pull_request(repo, items, me, confirms=(), credit="anonymous"):
     login, uid = me
     owner = repo.split("/")[0]
     work = tempfile.mkdtemp(prefix="qa-sweep-")
@@ -549,9 +891,9 @@ def pull_request(repo, items, me):
     try:
         if run(git + ["clone", "--quiet", f"https://github.com/{repo}.git", work], timeout=120).returncode:
             return None
-        branch = f"learned/{today()}-{hashlib.sha1(''.join(i['id'] for i in items).encode()).hexdigest()[:6]}"
+        branch = f"learned/{today()}-{hashlib.sha1(''.join(i['id'] for i in list(items) + list(confirms)).encode()).hexdigest()[:6]}"
         run(["git", "checkout", "-q", "-b", branch], cwd=work)
-        entry = apply(work, items, login)
+        entry = apply(work, items, login if credit == "github" else None, confirms)
         run(["git", "add", "-A"], cwd=work)
         email = f"{uid}+{login}@users.noreply.github.com"  # contributors' own email stays private
         if run(["git", "-c", f"user.name={login}", "-c", f"user.email={email}", "commit", "-q", "-m",
@@ -568,14 +910,14 @@ def pull_request(repo, items, me):
             return None
         r = run(["gh", "pr", "create", "--repo", repo, "--head", head, "--title", entry[2:].rstrip("."),
                  "--body", "Lessons learned while testing, sent by the skill after the contributor approved the text.\n\n"
-                 + body_of(items) + "\n- [x] Scrubbed of product names and private words\n- [x] CHANGELOG line added"], cwd=work)
+                 + body_of(items, confirms) + "\n- [x] Scrubbed of product names and private words\n- [x] CHANGELOG line added"], cwd=work)
         return r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
 def contribute(args):
-    """contribute [list] | preview [json] | send | private <id> [<id> ...]"""
+    """contribute [list] | preview [json] | send | private <id> [<id> ...] | confirm <key> [<key> ...] (maintainer, when merging by hand)"""
     what = args[0] if args else "list"
     if what == "list":
         items = waiting()
@@ -589,5 +931,9 @@ def contribute(args):
     elif what == "private" and len(args) > 1:
         append_jsonl("shared.jsonl", [{"id": i, "state": "private"} for i in args[1:]])
         print("Kept on this machine, never offered:", ", ".join(args[1:]))
+    elif what == "confirm" and len(args) > 1:
+        for line in record_confirmations(SKILL, args[1:]):
+            print(line)
+        print("Add the CHANGELOG line too, e.g. \"- Learned from a tester: 1 confirmation.\"")
     else:
         sys.exit(contribute.__doc__)

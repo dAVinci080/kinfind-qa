@@ -1,9 +1,11 @@
-"""Checks every pull request runs: file formats, a privacy scan, duplicates, the CHANGELOG line, and a self-test of
-sweep.py in a throwaway folder. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
+"""Checks every pull request runs: file formats, confirmations.json, a privacy scan, duplicates, the CHANGELOG line, and a
+self-test of sweep.py in throwaway folders. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
+import datetime
 import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -60,6 +62,43 @@ def formats():
                 bad(rel, "no version: every commit is a release")
         except ValueError as e:
             bad(rel, f"not valid JSON ({e})")
+
+
+def item_files(root=ROOT):
+    rels = list(share.ITEM_FILES)
+    for d in share.ITEM_DIRS:
+        rels += [os.path.relpath(p, root).replace("\\", "/") for p in sorted(glob.glob(os.path.join(root, d, "*.md")))]
+    return rels
+
+
+def confirmations(root=ROOT, where="confirmations.json"):
+    """Each entry: a key from share.item_key(), an item still in its file, a whole count of 1 or more, no "(lead)" from 2 on."""
+    path = os.path.join(root, "confirmations.json")
+    if not os.path.exists(path):
+        return
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except ValueError as e:
+        return bad(where, f"not valid JSON ({e})")
+    if not isinstance(data.get("items"), dict):
+        return bad(where, "needs \"items\": {key: {count, file, text}}")
+    for key, v in data["items"].items():
+        if not re.fullmatch(r"[0-9a-f]{10}", key) or not isinstance(v, dict):
+            bad(where, f"{key}: a key is 10 characters from share.item_key()")
+            continue
+        if not isinstance(v.get("count"), int) or v["count"] < 1:
+            bad(where, f"{key}: count is a whole number, 1 or more")
+        if share.item_key(str(v.get("text", ""))) != key:
+            bad(where, f"{key}: the key doesn't match its text")
+        if v.get("file") not in item_files(root):
+            bad(where, f"{key}: file must be one of the skill's item files")
+            continue
+        lines = [line for line in share.skill_text(v["file"], root).splitlines()
+                 if line.startswith(("- ", "| **")) and share.item_key(line) == key]
+        if not lines:
+            bad(where, f"{key}: no longer in {v['file']} (reworded? move the count to the new key)")
+        elif v.get("count", 0) >= 2 and "(lead)" in lines[0]:
+            bad(where, f"{key}: confirmed by {v['count']} testers, so {v['file']} drops its \"(lead)\" label")
 
 
 # In the repo, public links are fine (sources.md cites many). What must never land here: addresses, local paths, keys.
@@ -127,27 +166,110 @@ def self_test():
     with open(os.path.join(prod, "private-words.txt"), "w", encoding="utf-8") as fh:
         fh.write("Acme\n")
 
-    def sweep(*args, ok=True, want=None):
-        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "sweep.py"), *args], env=env,
+    def sweep(*args, ok=True, want=None, never=None, root=ROOT):
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(root, "scripts", "sweep.py"), *args], env=env,
                            capture_output=True, text=True, encoding="utf-8")
-        if (r.returncode == 0) != ok or (want and want not in r.stdout + r.stderr):
-            bad("self-test", f"sweep.py {' '.join(args)[:60]} -> exit {r.returncode}: {(r.stdout + r.stderr).strip()[:200]}")
+        out = r.stdout + r.stderr
+        if (r.returncode == 0) != ok or (want and want not in out) or (never and never in out):
+            bad("self-test", f"sweep.py {' '.join(args)[:60]} -> exit {r.returncode}: {out.strip()[:300]}")
         return r.stdout
+
+    def settings(**change):
+        path = os.path.join(home, "sharing.json")
+        s = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+        s.update(change)
+        json.dump(s, open(path, "w", encoding="utf-8"))
+
+    def personal(rel, line):
+        os.makedirs(os.path.dirname(os.path.join(home, rel)), exist_ok=True)
+        with open(os.path.join(home, rel), "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
 
     sweep("find", "photo", "format")
     sweep("show", "forms")
     sweep("mine", want="SHARING, first use")
+    sweep("mine", want="What you get:")  # the first-use ask carries the pitch
     sweep("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"Check Acme twice","scope":"general"}', ok=False, want="private")
-    sweep("improve", prod, '{"wrong":"Acme retry said try again forever","found_by":"user","why":"y","change":"Read every message after a retry.","scope":"general"}')
+    sweep("improve", prod, '{"wrong":"Acme retry said try again forever","found_by":"user","why":"y","change":"Read every message after a retry.","scope":"general"}',
+          want="SHARE-OFFER")  # sharing not chosen yet: offered at the lesson moment
     sweep("share", "on")
+    sweep("improve", prod, '{"wrong":"Skipped the second tab","found_by":"user","why":"one tab only","change":"Open the same page in two tabs and change it in one.","scope":"general"}',
+          never="SHARE-OFFER")  # asked today: the weekly limit holds
     sweep("contribute", "list", want="Read every message after a retry")
     sweep("contribute", "preview", want="the product retry")  # evidence scrubbed: 'Acme' replaced
+    sweep("contribute", "preview", want="Learned from a tester")  # no name until the user chooses
+    sweep("share", "credit", "github")
+    sweep("contribute", "preview", want="Learned from @<your GitHub login>")
     sweep("contribute", "send", ok=False, want="offline")
+
+    # "me too": an item the skill has already goes as a confirmation, with the skill's own text
+    skill_lesson = next(line for line in text("lessons.md").splitlines() if line.startswith("- "))
+    personal("lessons.md", skill_lesson)
+    preview = sweep("contribute", "preview", want="Confirms")
+    bundle = json.load(open(os.path.join(home, "outbox", "next.json"), encoding="utf-8"))
+    if [c["text"] for c in bundle.get("confirms", [])] != [skill_lesson[2:]] or "confirmation" not in preview:
+        bad("self-test", f"the confirmation should carry only the skill's own lesson: {bundle.get('confirms')}")
+
+    # what the user sent and the skill now has is announced once; changelog news is announced once
+    os.makedirs(os.path.join(home, "outbox"), exist_ok=True)
+    json.dump({"items": [{"id": "Ltest01", "kind": "lesson", "text": skill_lesson[2:], "evidence": "e"}]},
+              open(os.path.join(home, "outbox", "sent-test.json"), "w", encoding="utf-8"))
+    with open(os.path.join(home, "shared.jsonl"), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"id": "Ltest01", "state": "sent"}) + "\n")
+    settings(news_seen=[])
+    sweep("mine", want="MERGED: your lesson")
+    sweep("mine", never="MERGED")
+    if share.contributions(text("CHANGELOG.md")):
+        settings(news_seen=[])
+        sweep("mine", want="UPDATED: this copy now has")
+        sweep("mine", never="UPDATED")
+
+    # the maintainer side: confirmations counted in a copy of the repo; a lead loses its label at 2; find/show say so
+    copy = os.path.join(tempfile.mkdtemp(), "skill")
+    shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    tip = "- When a check depends on a timer, wait the whole time once before calling it broken. (lead)"
+    with open(os.path.join(copy, "tips", "windows.md"), "a", encoding="utf-8") as fh:
+        fh.write(tip + "\n")
+    rule = next(m.group(1) for m in re.finditer(r"^- \*\*(.+?)\*\*", text("tree/forms.md"), re.M))
+    for key in (share.item_key(tip), share.item_key(tip), share.item_key(rule)):
+        sweep("contribute", "confirm", key, root=copy, want="confirm")
+    if "(lead)" in share.skill_text("tips/windows.md", copy):
+        bad("self-test", "a tip confirmed by 2 testers still says (lead)")
+    sweep("show", "forms", rule.rstrip(".").split()[0], root=copy, want="(confirmed by 1 tester)")
+    before = len(problems)
+    confirmations(copy, "self-test confirmations.json")
+    if len(problems) > before:
+        return
+    data = json.load(open(os.path.join(copy, "confirmations.json"), encoding="utf-8"))
+    data["items"][share.item_key(tip)]["count"] = 0
+    json.dump(data, open(os.path.join(copy, "confirmations.json"), "w", encoding="utf-8"))
+    confirmations(copy, "self-test bad confirmations.json")
+    if len(problems) == before:
+        bad("self-test", "a confirmations.json with a count of 0 should fail")
+    else:
+        del problems[before:]
+
+
+def unit_test():
+    log = "## 2026-12-10\n- Learned from @ann: 2 lessons, 1 tip.\n- Learned from a tester: 1 kind of mistake and 2 confirmations.\n## 2026-10-01\n- Learned from @bo: 1 rule.\n"
+    now = datetime.date(2026, 12, 19)
+    found = share.contributions(log)
+    if [e["counts"] for e in found] != [{"lesson": 2, "tip": 1}, {"mistake": 1, "confirmation": 2}, {"rule": 1}]:
+        bad("unit-test", f"contributions: {found}")
+    if share.community(log, now) != "In the last 30 days, testers shared what they learned 2 times (1 named, 1 without a name).":
+        bad("unit-test", f"community: {share.community(log, now)}")
+    if share.community(log, datetime.date(2027, 6, 1)):
+        bad("unit-test", "community must say nothing when the changelog has no share from the last 30 days")
+    if share.changelog_entry([{"kind": "tip"}], [{"key": "x"}], None) != "- Learned from a tester: 1 tip and 1 confirmation.":
+        bad("unit-test", "changelog_entry without a name")
+    if share.item_key("- **Every format works.** a; b") != share.item_key("Every format works") or \
+            share.item_key("- A tip. (lead)") != share.item_key("A tip."):
+        bad("unit-test", "item_key must not change with variations or the (lead) label")
 
 
 if __name__ == "__main__":
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv and len(sys.argv) > sys.argv.index("--base") + 1 else ""
-    for step in (formats, privacy, duplicates, lambda: changelog(base), self_test):
+    for step in (formats, confirmations, privacy, duplicates, lambda: changelog(base), unit_test, self_test):
         step()
     if problems:
         print("FAILED\n- " + "\n- ".join(problems))
