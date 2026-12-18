@@ -36,3 +36,4 @@ Personal taste (ticket style, who decides what) belongs in your own `preferences
 - Before asking anyone to start a live test, confirm every recorder, log and screen capture is really capturing: read its output a few seconds in.
 - Before relying on a check that gates a destructive step or a verdict, dry-run it once: confirm it can pass and fail for the right reason.
 - Read a tool's actual output, not only its exit code, before saying why it failed.
+- test
