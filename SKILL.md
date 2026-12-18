@@ -52,9 +52,10 @@ Never read a whole tree, map or test suite. `S` is `scripts/sweep.py` in this sk
 | `mine` | this person's own preferences, lessons and kinds of mistakes |
 | `decide D '<json>'` · `pending D end` | save a question for the user or its answer · what still waits (`end`, `due`, `all`) |
 | `improve D '<json>'` · `review D` | record a testing mistake · see which keep coming back |
-| `share on\|off\|later\|asked\|status` · `contribute list\|preview\|send\|private <id>` | the user's sharing choice · offer what was learned to the main skill (below) |
+| `share on\|off\|later\|asked\|status` · `share credit github\|anonymous` | the user's sharing choice · whether the changelog names them |
+| `contribute list\|preview\|send\|private <id>` · `contribute confirm <key>` | offer what was learned to the main skill (below) · maintainer: count a "me too" |
 
-Read `mistakes.md`, `lessons.md` and the output of `mine` once per session. Where they disagree, `mine` wins. Act on any `SHARING` or `UPDATE` line `mine` prints, as it says. When testing on one platform, read its `tips/<platform>.md` (android, windows, …), and only that one. `walk.md` is the fallback when a product has no journey of its own. `method.md` helps with depth and priorities, `sources.md` only with questions about origins.
+Read `mistakes.md`, `lessons.md` and the output of `mine` once per session. Where they disagree, `mine` wins. Act on any `SHARING`, `UPDATE`, `UPDATED` or `MERGED` line `mine` prints, as it says. When testing on one platform, read its `tips/<platform>.md` (android, windows, …), and only that one. `walk.md` is the fallback when a product has no journey of its own. `method.md` helps with depth and priorities, `sources.md` only with questions about origins.
 
 ## Four levels: choose the cheapest that answers the question
 
@@ -170,7 +171,7 @@ When a testing mistake surfaces, whoever finds it, fix it and record it **in the
 - **change:** what will be done differently, written as an instruction.
 - **scope:** `general` if it would help on any product, `product` if it's about this one, `both` otherwise.
 
-Then make the change real. A lesson that only sits in a log changes nothing.
+Then make the change real. A lesson that only sits in a log changes nothing. If `improve` prints `SHARE-OFFER`, see "At the lesson moment" below.
 
 | New | Goes in |
 |---|---|
@@ -184,13 +185,19 @@ Then make the change real. A lesson that only sits in a log changes nothing.
 
 ## Sharing what it learned
 
-Everyone's copy gets better when general lessons come back to the main skill. Sharing is never required, but suggest it.
+Everyone's copy gets better when general lessons come back to the main skill. Sharing is never required, but suggest it, and say why.
 
+- **Every share question carries the pitch,** short and in plain words. **What goes:** general lessons, kinds of mistake, similar words, test rules, platform tips, coverage gaps; nothing about a product. **Why:** a bug one tester learned to catch then gets caught on everyone's products. **What they get:** once merged it's in every copy (their other machines and their team's too), updates bring back what other testers shared, and the changelog names them if they want. **Their control:** the exact text first, private words removed, nothing sent without their OK, stop any time. The script prints it with the asks, plus a 30-day count when the changelog has one. Never add numbers of your own, never press, never ask more often than the script says.
 - **First use:** `mine` says when the user hasn't chosen yet. Ask once, with the pop-up, at a natural stop. Run `share on`, `share off` or `share later` with the answer.
+- **At the lesson moment:** `improve` prints `SHARE-OFFER` when it saved a general lesson and the weekly limit allows an ask. Don't stop the test for it. At the next natural stop, ask with the pop-up whether to include it in this week's share (if sharing isn't chosen yet, ask the first-use question, with this lesson as the example), then run `share asked`, so `mine` won't ask again that week.
 - **The weekly ask:** when `mine` says things are waiting, ask once at a natural stop, never during a test, and run `share asked`. "Later" is `share later`, "Stop asking" is `share off`. Never ask more than `mine` says.
 - **What goes:** general lessons, kinds of mistake, similar words, tree rules and platform tips from the personal folder become a pull request; open gaps become an issue. Nothing about a product, and never `preferences.md`.
-- **How:** `contribute preview` drops what the main skill already has, replaces product names and private words, and blocks anything that still looks private (addresses, paths, keys) or has no evidence. Every lesson needs one line on what went wrong in a real test; `improve` saves it. Reword with `preview '{"text": {id: ...}, "evidence": {id: ...}, "skip": [id]}'`. **Show the user the exact text,** and run `contribute send` only after their OK. It sends that saved text and nothing else: a pull request through the GitHub CLI when it's signed in (commits use the private no-reply address), otherwise a pre-filled issue in the browser that the user submits.
+- **How:** `contribute preview` replaces product names and private words, and blocks anything that still looks private (addresses, paths, keys) or has no evidence. Every lesson needs one line on what went wrong in a real test; `improve` saves it. Reword with `preview '{"text": {id: ...}, "evidence": {id: ...}, "skip": [id]}'`. **Show the user the exact text,** and run `contribute send` only after their OK. It sends that saved text and nothing else: a pull request through the GitHub CLI when it's signed in (commits use the private no-reply address), otherwise a pre-filled issue in the browser that the user submits.
+- **"Me too":** what the main skill already has isn't dropped. The preview lists it under **Confirms**: it carries only the skill's own text and its key, nothing new from the user, and counts how many testers met the same thing.
+- **Credit:** when the preview prints `CREDIT not chosen yet`, ask once, in the same pop-up as the OK: name them in the changelog (`share credit github`, "Learned from @login") or not (`share credit anonymous`, "a tester"). Until they choose, nobody is named. Say that the pull request shows their GitHub account either way.
+- **What came of it:** `mine` prints `MERGED` once when something the user sent is now in the skill for everyone, and `UPDATE` or `UPDATED` with what an update brings from testers, counted from the changelog. Pass each on in one line.
 - `contribute private <id>` keeps something on this machine for good.
+- **Maintainer, when merging:** a pull request updates `confirmations.json` by itself. For a confirmation that came as an issue, run `contribute confirm <key>` and add the CHANGELOG line. At 2 confirmations an item loses its "(lead)" label. `find` and `show` say "confirmed by N testers".
 
 Record these above all:
 - the user corrects a finding, a cause or a priority
