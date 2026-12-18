@@ -1,0 +1,11 @@
+name: Not covered yet
+description: A kind of product or problem the skill has no branch for
+title: "Not covered yet: "
+body:
+  - type: textarea
+    id: gap
+    attributes:
+      label: What was missing
+      description: The kind of product or problem, and what the sweep couldn't do. No product names.
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+name: Lesson learned
+description: Something the skill should do differently, learned in a real test
+title: "Learned: "
+body:
+  - type: textarea
+    id: lesson
+    attributes:
+      label: The lesson
+      description: One sentence, written as an instruction, true on any product.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: One line on what went wrong in a real test. No product names, people, addresses or keys.
+    validations:
+      required: true

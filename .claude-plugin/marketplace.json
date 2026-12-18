@@ -1,0 +1,15 @@
+{
+  "name": "qa-sweep",
+  "description": "The qa-sweep skill: turn one bug into a check of its whole family.",
+  "owner": {
+    "name": "dAVinci080",
+    "url": "https://github.com/dAVinci080"
+  },
+  "plugins": [
+    {
+      "name": "qa-sweep",
+      "source": "./",
+      "description": "Turn one bug into a check of its whole family. Learns from its own testing mistakes, and can share what it learned back here."
+    }
+  ]
+}

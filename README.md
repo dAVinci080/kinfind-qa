@@ -1,0 +1,63 @@
+# qa-sweep
+
+A skill for [Claude Code](https://claude.com/claude-code) that turns one bug into a check of its whole family.
+
+A regression check replays one bug. A sweep asks: **what mistake made this bug, what rule did it break, and where else could either be true?** It finds the original mistake, hunts for it everywhere, widens the broken rule in three rings (same rule elsewhere, same kind of thing, same harm to the user), and walks every part of the product, so related bugs turn up without anyone pointing at them.
+
+It tests and reports. It never changes your product's code.
+
+## What it knows
+
+- **In depth:** web apps, media files, social platforms, AI creator studios.
+- **Not yet:** phone apps, desktop apps, background services, command-line tools. A sweep still works there through your product map and the hunt for the mistake, and it records what was missing as a gap. See the [open gaps](https://github.com/dAVinci080/qa-sweep/issues?q=is%3Aissue+is%3Aopen+%22Not+covered+yet%22).
+
+## Install
+
+Pick **one** of the two. With both, one copy silently doesn't load.
+
+**As a plugin** (easiest to keep up to date):
+
+```
+/plugin marketplace add dAVinci080/qa-sweep
+/plugin install qa-sweep@qa-sweep
+```
+
+Third-party plugins don't update by themselves. Turn on auto-update for this marketplace in `/plugin` → Marketplaces, or run `/plugin marketplace update qa-sweep` now and then. The skill also tells you once a week when there's something new.
+
+**As a plain folder:**
+
+```
+git clone https://github.com/dAVinci080/qa-sweep ~/.claude/skills/qa-sweep
+```
+
+Update with `git pull` in that folder.
+
+Needs Python 3.9 or newer (standard library only). The GitHub CLI (`gh`) is optional and only used for sharing.
+
+## Use
+
+Point to a bug, and Claude runs the **quick sweep**: 11 to 15 checks across the whole product. Ask for a **glance** (no browser, only suspects), a **focused** sweep ("only chat", "only Safari"), or a **full** sweep. [SKILL.md](SKILL.md) has the whole method.
+
+## It learns from its mistakes
+
+When a test goes wrong (a missed bug, a wrong cause, a finding that wasn't real), the skill records what went wrong and what to do differently, and uses it from then on. That always happens on your machine, in `~/.claude/qa-sweep`, so the skill fits itself to the way you work, and updates never overwrite it.
+
+**And it can teach everyone else.** The first time you use it, it asks whether you'd like to share the general lessons with this repo. If you say yes:
+
+- It asks at most **once a week**, and never during a test.
+- It only offers general lessons, kinds of mistake, similar words, new test rules and coverage gaps. Nothing about your products, and never your personal preferences.
+- It removes your product names and private words. It refuses to send anything that still looks private (email addresses, file paths, keys).
+- **You see the exact text first.** Nothing is sent without your OK.
+- It sends a pull request if the GitHub CLI is signed in (commits use your private GitHub no-reply address), or opens a pre-filled issue for you to submit.
+
+Change your mind any time: ask Claude to "turn qa-sweep sharing on" or "off" (`sweep.py share on|off`).
+
+Sharing is a favour, not a condition. Even if you never share, let it keep learning: that's what makes it better for you.
+
+## Contributing by hand
+
+Pull requests and issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
