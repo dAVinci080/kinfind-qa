@@ -83,13 +83,30 @@ def has(text, options):
     return any(re.search(rf"\b{re.escape(stem(o))}", text) for o in options)
 
 
+def confirmed():
+    """rule -> ' (confirmed by N testers)', from the skill's confirmations.json."""
+    try:
+        with open(os.path.join(SKILL, "confirmations.json"), encoding="utf-8") as fh:
+            counts = {k: v.get("count", 0) for k, v in json.load(fh).get("items", {}).items()}
+    except (OSError, ValueError):
+        counts = {}
+    if not counts:
+        return lambda rule: ""
+    from share import item_key
+
+    def note(rule):
+        n = counts.get(item_key(rule), 0)
+        return f" (confirmed by {n} tester{'s' if n != 1 else ''})" if n >= 1 else ""
+    return note
+
+
 def search(want):
     """-> (rules with every word, rules with every word or a similar one, rules with only some of them), best first."""
-    same, exact, alike, partly = similar(), [], [], []
+    same, exact, alike, partly, note = similar(), [], [], [], confirmed()
     for path in TREES:
         for group, rule, body in parse(path):
             head, text = f"{name(path)} {group} {rule}".lower(), " ".join(body).lower()
-            line, score, n_exact, n_alike = f"{label(path)} › {group} › {rule}", 0, 0, 0
+            line, score, n_exact, n_alike = f"{label(path)} › {group} › {rule}{note(rule)}", 0, 0, 0
             for w in want:
                 near = same.get(stem(w), ())
                 if has(head, [w]) or has(text, [w]):
@@ -199,7 +216,7 @@ def mine(args):
 
 
 def show(args):
-    topic, want, seen = args[0].lower(), " ".join(args[1:]).lower(), None
+    topic, want, seen, note = args[0].lower(), " ".join(args[1:]).lower(), None, confirmed()
     for path in TREES:
         if topic not in name(path).lower():
             continue
@@ -209,7 +226,7 @@ def show(args):
             if group != seen:
                 seen = group
                 print(f"\n{label(path)} › {group}")
-            print(f"- {rule}" + (" | " + " ".join(body) if want else ""))
+            print(f"- {rule}{note(rule)}" + (" | " + " ".join(body) if want else ""))
     if seen is None:
         print("No such branch. Trees:", ", ".join(name(p) for p in TREES))
 
@@ -494,6 +511,10 @@ def improve(args):
     with open(os.path.join(args[0], "improvements.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps({"date": datetime.date.today().isoformat(), **r}, ensure_ascii=False) + "\n")
     print("Saved to", "the product" if r["scope"] == "product" else "the product log and your own lessons")
+    if r["scope"] != "product":
+        note = share.offer(r["change"])
+        if note:
+            print(note)
 
 
 def review(args):

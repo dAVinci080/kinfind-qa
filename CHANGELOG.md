@@ -2,6 +2,14 @@
 
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
+## 2026-12-19
+- Sharing says why. Every share question now says what goes, why it helps, what the sharer gets back, and how they stay in control, with a count of recent shares when the changelog has one.
+- The skill asks right after it learned something worth sharing (at the next pause, still at most once a week) instead of at a random moment.
+- Sharers hear back: the skill says once when something they sent is in, and update notices say what other testers shared, counted from this changelog.
+- Credit is a choice: the changelog names a contributor only if they say so (`share credit github`), otherwise "a tester".
+- "Me too": something the skill already has is sent as a confirmation instead of being dropped. `confirmations.json` counts them, `find` and `show` say "confirmed by N testers", and an item loses "(lead)" at 2.
+- "Ask me later" at first use now waits a week, like the weekly ask, and an update notice goes away once the update is in.
+
 ## 2026-12-18
 - Learned from @dAVinci080: 3 lessons.
 - First public release. Learning is on for everyone; sharing what was learned is offered once and can be turned off.

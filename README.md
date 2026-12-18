@@ -42,13 +42,15 @@ Point to a bug, and Claude runs the **quick sweep**: 11 to 15 checks across the 
 
 When a test goes wrong (a missed bug, a wrong cause, a finding that wasn't real), the skill records what went wrong and what to do differently, and uses it from then on. That always happens on your machine, in `~/.claude/qa-sweep`, so the skill fits itself to the way you work, and updates never overwrite it.
 
-**And it can teach everyone else.** The first time you use it, it asks whether you'd like to share the general lessons with this repo. If you say yes:
+**And it can teach everyone else.** The first time you use it, it asks whether you'd like to share the general lessons with this repo, and says why: a bug one tester learned to catch then gets caught on everyone's products. If you say yes:
 
-- It asks at most **once a week**, and never during a test.
-- It only offers general lessons, kinds of mistake, similar words, new test rules and coverage gaps. Nothing about your products, and never your personal preferences.
+- It asks at most **once a week**, and never during a test. Usually that's right after it learned something worth sharing, at the next pause.
+- It only offers general lessons, kinds of mistake, similar words, new test rules, platform tips (Android, Windows, …) and coverage gaps. Nothing about your products, and never your personal preferences.
+- If the skill already has something you found, it sends a "me too" instead: only the skill's own text, counting how many testers met the same thing.
 - It removes your product names and private words. It refuses to send anything that still looks private (email addresses, file paths, keys).
 - **You see the exact text first.** Nothing is sent without your OK.
 - It sends a pull request if the GitHub CLI is signed in (commits use your private GitHub no-reply address), or opens a pre-filled issue for you to submit.
+- **What you get back:** once merged, your lesson is in every copy, your other machines and your team's too. The skill tells you when it's in, updates say what other testers shared, and the changelog names you only if you choose to be named.
 
 Change your mind any time: ask Claude to "turn qa-sweep sharing on" or "off" (`sweep.py share on|off`).
 
