@@ -555,7 +555,7 @@ def pull_request(repo, items, me):
         run(["git", "add", "-A"], cwd=work)
         email = f"{uid}+{login}@users.noreply.github.com"  # contributors' own email stays private
         if run(["git", "-c", f"user.name={login}", "-c", f"user.email={email}", "commit", "-q", "-m",
-                f"Learned: {entry[2:]}"], cwd=work).returncode:
+                entry[2:]], cwd=work).returncode:
             return None
         remote, head = "origin", branch
         if login.lower() != owner.lower():
@@ -566,7 +566,7 @@ def pull_request(repo, items, me):
             remote, head = "fork", f"{login}:{branch}"
         if run(git + ["push", "-q", remote, branch], cwd=work, timeout=120).returncode:
             return None
-        r = run(["gh", "pr", "create", "--repo", repo, "--head", head, "--title", f"Learned: {entry[2:].rstrip('.')}",
+        r = run(["gh", "pr", "create", "--repo", repo, "--head", head, "--title", entry[2:].rstrip("."),
                  "--body", "Lessons learned while testing, sent by the skill after the contributor approved the text.\n\n"
                  + body_of(items) + "\n- [x] Scrubbed of product names and private words\n- [x] CHANGELOG line added"], cwd=work)
         return r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
