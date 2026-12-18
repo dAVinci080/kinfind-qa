@@ -39,3 +39,7 @@ Personal taste (ticket style, who decides what) belongs in your own `preferences
 - In any scenario runner, make the baseline a hard gate: abort the run unless the baseline proves the product reached the test environment (server saw the request and the app logged success).
 - Before testing a follow-up behaviour (snooze, retry, timeout), make the real precondition true (e.g. a genuinely expired sign-in in the sandbox), and assert it in the run before waiting.
 - Act on the exact items the user approved, by id; never reselect by kind or name, because another session may have added items in the meantime.
+- Never hand-edit an app's saved data in a test: add a debug-only test command that builds the record inside the app. If raw editing is unavoidable, check every value first and re-run the safety gate (still pointing at the test server?) right after.
+- End every alert a check started (or confirm none is active) before the next check, and assert it from the notification list, not from memory.
+- Before using a date, schedule or per-person setting as evidence, confirm it for that person (ask or read it from the product); never infer it from the country's usual week or a default.
+- Design diagnostics for the unknown: for every failure record its neighbours (other signals at the same moment), ancestors (device, OS, OEM, network, account and site state that could cause it) and successors (what the user saw and did next), enough to answer what did the person see and why without the device.
