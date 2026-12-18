@@ -3,6 +3,7 @@
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
 ## 2026-12-19
+- Learned from @dAVinci080: 4 lessons, 1 mistake, 5 rules, 5 tips.
 - Sharing says why. Every share question now says what goes, why it helps, what the sharer gets back, and how they stay in control, with a count of recent shares when the changelog has one.
 - The skill asks right after it learned something worth sharing (at the next pause, still at most once a week) instead of at a random moment.
 - Sharers hear back: the skill says once when something they sent is in, and update notices say what other testers shared, counted from this changelog.

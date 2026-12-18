@@ -18,5 +18,6 @@ Write the mistake as one of these plus a plain phrase. Mark it *guessed* until r
 | **Counted or listed differently** | "Deleted posts are still in the count" | Put a deleted, a hidden, a blocked and an expired item in, then look at every list, count and search. |
 | **Built for one case** | "Fine in English on a fast laptop" | Change one habit at a time: language, long text, empty, many, slow, second account, other browser. |
 | **Promised but not done** | "It says sent, but nothing was sent" | For each success message, check the result really exists: on the server, in the inbox, for the other person. |
+| **Recorded only the expected failure** | "The log says HTTP 200 text/html and nothing else", "we need the phone to know" | For every failure path, ask what one report would need to explain an outcome nobody expected there. List every catch block, error message and unknown reply: does each record its causes, its same-moment signals and what the person saw next? |
 
 When a bug fits none of these, describe it plainly and add a row once two unrelated bugs share it.
