@@ -3,6 +3,7 @@
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
 ## 2026-12-19
+- Renamed to Kinfind - a QA skill for Claude Code (it was qa-sweep): "Find one bug. Catch its whole family." The plugin and repository name is `kinfind-qa`, so install it as `kinfind-qa@kinfind-qa`. Everything the skill learned for you stays: a `~/.claude/qa-sweep` folder keeps being read until a `~/.claude/kinfind-qa` exists, and the old `QA_SWEEP_` settings still work next to the new `KINFIND_` ones.
 - Learned from @dAVinci080: 4 lessons, 1 mistake, 5 rules, 5 tips.
 - Sharing says why. Every share question now says what goes, why it helps, what the sharer gets back, and how they stay in control, with a count of recent shares when the changelog has one.
 - The skill asks right after it learned something worth sharing (at the next pause, still at most once a week) instead of at a random moment.
