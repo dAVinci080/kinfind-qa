@@ -1,9 +1,9 @@
 {
-  "name": "qa-sweep",
-  "description": "Turn one bug into a check of its whole family: find the original mistake, hunt for it everywhere, widen the broken rule, and walk every part of the product. Learns from its own testing mistakes.",
+  "name": "kinfind-qa",
+  "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family: find the original mistake, hunt for it everywhere, widen the broken rule, and walk every part of the product. Learns from its own testing mistakes.",
   "author": { "name": "dAVinci080", "url": "https://github.com/dAVinci080" },
   "homepage": "https://github.com/dAVinci080/qa-sweep",
   "repository": "https://github.com/dAVinci080/qa-sweep",
   "license": "MIT",
-  "keywords": ["qa", "testing", "regression", "exploratory-testing", "bugs"]
+  "keywords": ["qa", "testing", "regression-testing", "regression", "exploratory-testing", "bugs", "claude-code", "claude-skill"]
 }

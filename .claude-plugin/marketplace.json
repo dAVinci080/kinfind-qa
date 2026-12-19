@@ -1,15 +1,15 @@
 {
-  "name": "qa-sweep",
-  "description": "The qa-sweep skill: turn one bug into a check of its whole family.",
+  "name": "kinfind-qa",
+  "description": "Kinfind - a QA skill for Claude Code: find one bug, catch its whole family.",
   "owner": {
     "name": "dAVinci080",
     "url": "https://github.com/dAVinci080"
   },
   "plugins": [
     {
-      "name": "qa-sweep",
+      "name": "kinfind-qa",
       "source": "./",
-      "description": "Turn one bug into a check of its whole family. Learns from its own testing mistakes, and can share what it learned back here."
+      "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family. Learns from its own testing mistakes, and can share what it learned back here."
     }
   ]
 }

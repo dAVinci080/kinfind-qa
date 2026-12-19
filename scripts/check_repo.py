@@ -123,7 +123,7 @@ def privacy():
                 if what == "an email address" and hit.endswith(("users.noreply.github.com", "example.com")):
                     continue
                 bad(rel, f"looks private ({what}): {hit[:50]}")
-    secret = os.environ.get("QA_SWEEP_PRIVATE_WORDS", "")  # maintainer's own private words, never committed
+    secret = share.env("PRIVATE_WORDS", "")  # KINFIND_PRIVATE_WORDS: maintainer's own private words, never committed
     for w in [x for x in secret.split(",") if len(x.strip()) >= 3]:
         for path in glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True) + glob.glob(os.path.join(ROOT, "scripts", "*.py")):
             rel = os.path.relpath(path, ROOT).replace("\\", "/")
@@ -162,7 +162,8 @@ def changelog(base):
 
 def self_test():
     home, prod = tempfile.mkdtemp(), tempfile.mkdtemp()
-    env = {**os.environ, "QA_SWEEP_HOME": home, "QA_SWEEP_OFFLINE": "1", "QA_SWEEP_UPSTREAM": "owner/repo", "PYTHONIOENCODING": "utf-8"}
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith(("KINFIND_", "QA_SWEEP_"))},
+           "KINFIND_HOME": home, "KINFIND_OFFLINE": "1", "KINFIND_UPSTREAM": "owner/repo", "PYTHONIOENCODING": "utf-8"}
     with open(os.path.join(prod, "private-words.txt"), "w", encoding="utf-8") as fh:
         fh.write("Acme\n")
 
@@ -184,6 +185,21 @@ def self_test():
         os.makedirs(os.path.dirname(os.path.join(home, rel)), exist_ok=True)
         with open(os.path.join(home, rel), "a", encoding="utf-8") as fh:
             fh.write(line + "\n")
+
+    # the rename: someone who used the skill as qa-sweep keeps their folder and their old settings
+    user = tempfile.mkdtemp()
+    os.makedirs(os.path.join(user, ".claude", "qa-sweep"))
+    with open(os.path.join(user, ".claude", "qa-sweep", "lessons.md"), "w", encoding="utf-8") as fh:
+        fh.write("# Your lessons\n\n- A lesson kept from before the rename.\n")
+    plain = {k: v for k, v in env.items() if not k.startswith("KINFIND_")}
+    for name, change in (("the old folder", {"HOME": user, "USERPROFILE": user}),
+                         ("QA_SWEEP_HOME", {"QA_SWEEP_HOME": os.path.join(user, ".claude", "qa-sweep"), "HOME": home, "USERPROFILE": home})):
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "sweep.py"), "mine"],
+                           env={**plain, **change, "QA_SWEEP_OFFLINE": "1"}, capture_output=True, text=True, encoding="utf-8")
+        if "A lesson kept from before the rename" not in r.stdout:
+            bad("self-test", f"after the rename, {name} should still be read: {(r.stdout + r.stderr).strip()[:200]}")
+    if os.path.exists(os.path.join(user, ".claude", "kinfind-qa")):
+        bad("self-test", "with only the old folder there, nothing should make a new one")
 
     sweep("find", "photo", "format")
     sweep("show", "forms")
@@ -265,6 +281,8 @@ def unit_test():
     if share.item_key("- **Every format works.** a; b") != share.item_key("Every format works") or \
             share.item_key("- A tip. (lead)") != share.item_key("A tip."):
         bad("unit-test", "item_key must not change with variations or the (lead) label")
+    if share.marketplace() != "kinfind-qa":  # a git checkout, not a plugin copy
+        bad("unit-test", f"marketplace() outside the plugin cache should be kinfind-qa: {share.marketplace()}")
 
 
 if __name__ == "__main__":

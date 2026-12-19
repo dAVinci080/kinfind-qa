@@ -4,7 +4,8 @@ uses git and the GitHub CLI (gh) when present, and the browser otherwise.
 Nothing leaves this machine by itself. `contribute preview` writes the exact text to the outbox and shows it;
 `contribute send` sends only that file, and only after the user has approved it.
 
-Files in the personal folder (~/.claude/qa-sweep, or QA_SWEEP_HOME):
+Files in the personal folder (~/.claude/kinfind-qa, or KINFIND_HOME; a folder from before the rename, ~/.claude/qa-sweep, keeps
+working, see personal_home()):
   sharing.json   the user's choice (share / local), credit (github / anonymous), when they were last asked,
                  the weekly update check, and which changelog lines they have already been told about
   shared.jsonl   what was sent, merged or kept private, so nothing is offered or announced twice
@@ -30,8 +31,27 @@ import urllib.request
 import webbrowser
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOME = os.environ.get("QA_SWEEP_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "qa-sweep")
-OFFLINE = os.environ.get("QA_SWEEP_OFFLINE") == "1"
+NAME = "kinfind-qa"
+OLD_NAME = "qa-sweep"  # the skill's name before it became Kinfind
+
+
+def env(name, default=None):
+    """KINFIND_<name>, or the old QA_SWEEP_<name>, so setups made before the rename keep working."""
+    return os.environ.get(f"KINFIND_{name}") or os.environ.get(f"QA_SWEEP_{name}") or default
+
+
+def personal_home():
+    """~/.claude/kinfind-qa, or the folder in KINFIND_HOME. Someone who used the skill when it was qa-sweep keeps everything
+    it learned: ~/.claude/qa-sweep is used as it is for as long as ~/.claude/kinfind-qa doesn't exist. Nothing is moved."""
+    if env("HOME"):
+        return env("HOME")
+    base = os.path.join(os.path.expanduser("~"), ".claude")
+    new, old = os.path.join(base, NAME), os.path.join(base, OLD_NAME)
+    return old if os.path.isdir(old) and not os.path.exists(new) else new
+
+
+HOME = personal_home()
+OFFLINE = env("OFFLINE") == "1"
 WEEK = 7
 ENOUGH = 3  # things waiting before the weekly ask
 KINDS = {"lesson": "lessons.md", "mistake": "mistakes.md", "words": "words.md", "rule": "tree", "tip": "tips", "gap": "issue"}
@@ -55,9 +75,9 @@ def days_ago(n):
 
 
 def upstream():
-    """owner/repo of the main skill: QA_SWEEP_UPSTREAM, else the repository in .claude-plugin/plugin.json."""
-    if os.environ.get("QA_SWEEP_UPSTREAM"):
-        return os.environ["QA_SWEEP_UPSTREAM"]
+    """owner/repo of the main skill: KINFIND_UPSTREAM, else the repository in .claude-plugin/plugin.json."""
+    if env("UPSTREAM"):
+        return env("UPSTREAM")
     try:
         with open(os.path.join(SKILL, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
             url = json.load(fh).get("repository", "")
@@ -266,7 +286,7 @@ def fetch(path_in_repo):
         return None
     try:
         url = f"https://raw.githubusercontent.com/{repo}/HEAD/{path_in_repo}"
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "qa-sweep"}), timeout=6) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "kinfind-qa"}), timeout=6) as r:
             return r.read().decode("utf-8")
     except Exception:
         return None
@@ -500,6 +520,13 @@ def is_git():
     return os.path.exists(os.path.join(SKILL, ".git")) and shutil.which("git")
 
 
+def marketplace():
+    """The marketplace this plugin copy was installed from (plugins/cache/<marketplace>/<plugin>/<version>): "qa-sweep" for
+    someone who installed it before the rename, else "kinfind-qa"."""
+    parts = os.path.normpath(SKILL).split(os.sep)
+    return parts[-3] if len(parts) >= 4 and parts[-4] == "cache" else NAME
+
+
 def this_copy():
     """What names this copy: its git commit, or its plugin cache folder."""
     if is_git():
@@ -572,12 +599,12 @@ def update_notice(s):
     elif re.fullmatch(r"[0-9a-f]{12}", os.path.basename(SKILL)):
         try:
             req = urllib.request.Request(f"https://api.github.com/repos/{upstream()}/commits/HEAD",
-                                         headers={"User-Agent": "qa-sweep", "Accept": "application/vnd.github.sha"})
+                                         headers={"User-Agent": "kinfind-qa", "Accept": "application/vnd.github.sha"})
             with urllib.request.urlopen(req, timeout=6) as r:
                 latest = r.read().decode().strip()
             if latest[:12] != os.path.basename(SKILL):
                 note = ("UPDATE: a newer version of the skill exists. Tell the user in one line, with what it brings: run "
-                        "`/plugin marketplace update qa-sweep`, then `/reload-plugins` (or turn on auto-update for this marketplace in /plugin).")
+                        f"`/plugin marketplace update {marketplace()}`, then `/reload-plugins` (or turn on auto-update for this marketplace in /plugin).")
                 theirs = fetch("CHANGELOG.md") or ""
                 have = set(skill_text("lessons.md").splitlines())
                 added = [line for line in (fetch("lessons.md") or "").splitlines() if line.startswith("- ") and line not in have]
@@ -886,7 +913,7 @@ def issue_in_browser(repo, title, body):
 def pull_request(repo, items, me, confirms=(), credit="anonymous"):
     login, uid = me
     owner = repo.split("/")[0]
-    work = tempfile.mkdtemp(prefix="qa-sweep-")
+    work = tempfile.mkdtemp(prefix="kinfind-qa-")
     git = ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
     try:
         if run(git + ["clone", "--quiet", f"https://github.com/{repo}.git", work], timeout=120).returncode:
