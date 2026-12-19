@@ -1,9 +1,11 @@
 ---
-name: qa-sweep
-description: Turn one bug into a check of its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule, and walks every part of the product, so related bugs turn up without anyone pointing at them. Use when the user points to, shares or confirms a bug (the quick sweep runs by default), asks for a "full sweep", asks "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test", or wants a coverage plan for a feature or a new product. Also use when a testing mistake is found, to record it and improve. Works for any software, with extra branches for social platforms and creator studios.
+name: kinfind-qa
+description: Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family: turns one bug into a check of every related bug. Finds the original mistake, hunts for it everywhere, widens the broken rule, and walks every part of the product, so related bugs turn up without anyone pointing at them. Use when the user points to, shares or confirms a bug (the quick sweep runs by default), asks for a "full sweep", asks "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test", or wants a coverage plan for a feature or a new product. Also use when a testing mistake is found, to record it and improve. Works for any software, with extra branches for social platforms and creator studios.
 ---
 
-# QA sweep
+# Kinfind
+
+Find one bug. Catch its whole family.
 
 A regression check replays one bug. A sweep asks: **what mistake made this bug, what rule did it break, and where else could either be true?**
 
@@ -181,7 +183,7 @@ Then make the change real. A lesson that only sits in a log changes nothing. If 
 | words that mean the same | `words.md` in the personal folder |
 | tip true only on one platform or tool | `tips/<platform>.md` in the personal folder |
 
-**The personal folder is `~/.claude/qa-sweep`** (or `QA_SWEEP_HOME`). Never write into the skill's own files during a sweep: an update would overwrite them. Learning there is always on, whatever the user chose about sharing: it fits the skill to the way they work.
+**The personal folder is `~/.claude/kinfind-qa`** (or `KINFIND_HOME`; a `~/.claude/qa-sweep` from before the rename is used as it is, so nothing learned is lost). Never write into the skill's own files during a sweep: an update would overwrite them. Learning there is always on, whatever the user chose about sharing: it fits the skill to the way they work.
 
 ## Sharing what it learned
 
