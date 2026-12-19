@@ -7,7 +7,7 @@ Tree files (tree/*.md, packs/*.md):
 Extra indented lines under a rule belong to it.
 
 What is learned or personal never goes in the skill itself, so an update can't overwrite it. It lives in
-~/.claude/qa-sweep (or the folder in QA_SWEEP_HOME): lessons.md, preferences.md, mistakes.md, words.md, gaps.jsonl, tree/*.md.
+~/.claude/kinfind-qa (or the folder in KINFIND_HOME; a ~/.claude/qa-sweep from before the rename keeps working): lessons.md, preferences.md, mistakes.md, words.md, gaps.jsonl, tree/*.md.
 Sharing the general part of it with the main skill is in share.py.
 """
 import collections
@@ -19,7 +19,7 @@ import re
 import sys
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOME = os.environ.get("QA_SWEEP_HOME") or os.path.join(os.path.expanduser("~"), ".claude", "qa-sweep")
+from share import HOME  # noqa: E402  (one place decides the personal folder, old name included)
 TREES = [p for d in ((SKILL, "tree"), (SKILL, "packs"), (HOME, "tree")) for p in sorted(glob.glob(os.path.join(*d, "*.md")))]
 STATES = ("works", "fails", "not tested", "not applicable")
 
