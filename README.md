@@ -8,12 +8,10 @@ A regression check replays one bug. A sweep asks: **what mistake made this bug, 
 
 It tests and reports. It never changes your product's code.
 
-Kinfind was called qa-sweep until December 2026. If you used it then, everything it learned for you stays: it keeps reading `~/.claude/qa-sweep`.
-
 ## What it knows
 
 - **In depth:** web apps, media files, social platforms, AI creator studios.
-- **Not yet:** phone apps, desktop apps, background services, command-line tools. A sweep still works there through your product map and the hunt for the mistake, and it records what was missing as a gap. See the [open gaps](https://github.com/dAVinci080/qa-sweep/issues?q=is%3Aissue+is%3Aopen+%22Not+covered+yet%22).
+- **Not yet:** phone apps, desktop apps, background services, command-line tools. A sweep still works there through your product map and the hunt for the mistake, and it records what was missing as a gap. See the [open gaps](https://github.com/dAVinci080/kinfind-qa/issues?q=is%3Aissue+is%3Aopen+%22Not+covered+yet%22).
 
 ## Install
 
@@ -22,18 +20,16 @@ Pick **one** of the two. With both, one copy silently doesn't load.
 **As a plugin** (easiest to keep up to date):
 
 ```
-/plugin marketplace add dAVinci080/qa-sweep
+/plugin marketplace add dAVinci080/kinfind-qa
 /plugin install kinfind-qa@kinfind-qa
 ```
-
-Installed it as a plugin when it was still qa-sweep? Run `/plugin marketplace remove qa-sweep` first, then the two lines above.
 
 Third-party plugins don't update by themselves. Turn on auto-update for this marketplace in `/plugin` → Marketplaces, or run `/plugin marketplace update kinfind-qa` now and then. The skill also tells you once a week when there's something new.
 
 **As a plain folder:**
 
 ```
-git clone https://github.com/dAVinci080/qa-sweep ~/.claude/skills/kinfind-qa
+git clone https://github.com/dAVinci080/kinfind-qa ~/.claude/skills/kinfind-qa
 ```
 
 Update with `git pull` in that folder.
