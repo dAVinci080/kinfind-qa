@@ -150,10 +150,18 @@ def tips_cmd(args):
     key = "-".join(args).lower()
     if key not in files:
         sys.exit(f"No tips for {key} yet. Platforms: " + ", ".join(sorted(files)))
+    copy = skill_says(key)
     for path in files[key]:
         print(f"===== {label(path)}: {path}")
         with open(path, encoding="utf-8") as fh:
-            print(fh.read().rstrip())
+            text = fh.read().rstrip()
+        if path.startswith(HOME):
+            lines = text.split("\n")
+            kept = [l for l in lines if not (l.startswith("- ") and copy(l[2:]))]
+            text = "\n".join(kept)
+            if len(kept) < len(lines):
+                text += f"\n({len(lines) - len(kept)} of your tips not shown: the skill above already says them. They stay in your file.)"
+        print(text)
 
 
 def prefs(args):
@@ -179,6 +187,49 @@ def tips(path):
                 yield topic, line[2:]
 
 
+FILLER = set("a an and any are as at be by can does for from in into is it its never no not of on one only or out so than "
+              "that the their then this to up way what when with".split())
+
+
+def tip_words(tip):
+    """The words that carry a tip's meaning: no labels, no "Proven:" tail, no filler, each word stemmed."""
+    tip = re.sub(r"\*\*[^*]*:\*\*|\(lead\)", " ", re.sub(r"Proven:.*$", "", tip))
+    return {stem(w) for w in re.findall(r"[a-z][a-z0-9]+", tip.lower()) if len(w) > 2 and w not in FILLER}
+
+
+def overlap(a, b):
+    """-> (share of the shorter tip's words found in the other, share of all their words they have in common)."""
+    a, b = tip_words(a), tip_words(b)
+    both = len(a & b)
+    return (both / min(len(a), len(b)), both / len(a | b)) if a and b else (0, 0)
+
+
+def near_tips(line, platform, skip=None):
+    """The tips of one platform that may say the same as line, closest first: (score, path, topic, tip). Close wording
+    can still be a different limit, so whoever saves the tip judges."""
+    out = []
+    for path in tip_files().get(platform, []):
+        for topic, tip in tips(path):
+            if tip == skip:
+                continue
+            shorter, shared = overlap(line, tip)
+            if shorter >= 0.5 and len(tip_words(line) & tip_words(tip)) >= 4:
+                out.append((round(shorter, 2), path, topic, tip))
+    return sorted(out, key=lambda t: -t[0])
+
+
+def skill_says(platform):
+    """-> test(tip): True when one of this person's tips is one the skill already has (taken in from their share, or
+    nearly the same words), so tips and find show it once, from the skill."""
+    import share
+    merged = {k for k, r in share.ledger().items() if r.get("state") == "merged"}
+    theirs = [tip for p in tip_files().get(platform, []) if not p.startswith(HOME) for _, tip in tips(p)]
+
+    def test(tip):
+        return share.item_id("tip", tip) in merged or any(overlap(tip, t)[1] >= 0.8 for t in theirs)
+    return test
+
+
 def search_tips(want):
     """-> (tips with every word or a similar one, best first, as 'platform › topic: tip', topped up with the closest when
     fewer than 3; the platforms named; the words left).
@@ -191,8 +242,11 @@ def search_tips(want):
     for platform, paths in files.items():
         if named and platform not in named:
             continue
+        copy = skill_says(platform)
         for path in paths:
             for topic, tip in tips(path):
+                if path.startswith(HOME) and copy(tip):
+                    continue
                 head, text = f"{platform} {topic}".lower(), tip.lower()
                 n, score = 0, 0
                 for w in rest:
@@ -591,10 +645,37 @@ def grid(args):
         print(f"| {g} | " + " | ".join(cells) + " |")
 
 
+def tip_topic(path, tip):
+    return next((t for t, line in tips(path) if line == tip), "")
+
+
+def replaced(r, platform, path, text):
+    """The one tip of this person's that "replaces" names (by its start), or stop with why not."""
+    start = share_core(r["replaces"])
+    mine = [tip for _, tip in tips(path)] if text else []
+    hits = [tip for tip in mine if share_core(tip).startswith(start)] if start else []
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        sys.exit(f'Not saved: "replaces" fits {len(hits)} of your tips. Give more of the start of the one to replace.')
+    theirs = [tip for p in tip_files().get(platform, []) if not p.startswith(HOME) for _, tip in tips(p)]
+    if start and any(share_core(tip).startswith(start) for tip in theirs):
+        sys.exit("Not saved: that tip is the skill's, and only your own tips can be replaced. If the skill's says it, drop yours; "
+                 'if yours adds something, send it with "different": true.')
+    sys.exit(f'Not saved: none of your tips in tips/{platform}.md starts with "{r["replaces"][:60]}".')
+
+
+def share_core(text):
+    import share
+    return share.core(re.sub(r"^\s*-\s+", "", text))
+
+
 def improve(args):
     """improve <dir> '{"wrong": ..., "found_by": "user|claude", "why": ..., "change": ..., "scope": "general|product|both"}'
     With "platform" (and best a "topic"), "change" is one tip line, such as a platform limit and the way around it, and goes to
-    tips/<platform>.md in the personal folder, under '## <topic>'. <dir> is "-" when there is no product folder yet."""
+    tips/<platform>.md in the personal folder, under '## <topic>'. <dir> is "-" when there is no product folder yet.
+    A tip close to one already there is not saved until the call says which it is: "replaces": "<start of your old tip>"
+    (the new wording takes its place) or "different": true."""
     import share
     r, folder = json.loads(args[1]), args[0]
     missing = [k for k in ("wrong", "found_by", "why", "change", "scope") if not r.get(k)]
@@ -617,14 +698,35 @@ def improve(args):
         if platform:
             line = r["change"].strip()
             line = line[2:] if line.startswith("- ") else line
-            same = share.core(line)
-            if any(share.core(tip) == same for p in tip_files().get(platform, []) for _, tip in tips(p)):
-                sys.exit(f"Not saved: tips/{platform}.md already says this")
             path = os.path.join(HOME, "tips", platform + ".md")
-            os.makedirs(os.path.dirname(path), exist_ok=True)
             old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+            gone = replaced(r, platform, path, old) if r.get("replaces") else None
+            same = share.core(line)
+            if any(share.core(tip) == same for p in tip_files().get(platform, []) for _, tip in tips(p) if tip != gone):
+                sys.exit(f"Not saved: tips/{platform}.md already says this")
+            close = [] if gone or r.get("different") else near_tips(line, platform)
+            if close:
+                print(f"Not saved: tips/{platform}.md may already say this. Closest:")
+                for score, p, topic, tip in close[:3]:
+                    print(f"  {label(p)} › {topic or '-'}: {tip}")
+                sys.exit('If it is the same limit, send it again with "replaces": "<the start of your old tip>" to put the new '
+                         'wording in its place (only your own tips can be replaced; when the close one is the skill\'s, drop yours). '
+                         'If it is a different limit, send it again with "different": true.')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if gone:
+                old, topic = old.split("\n"), r.get("topic", "")
+                at = old.index("- " + gone)
+                if topic and topic.lower() != tip_topic(path, gone).lower():
+                    del old[at]
+                    old = share.add_tip("\n".join(old), platform, line, topic)
+                else:
+                    old[at] = "- " + line
+                    old = "\n".join(old)
+                r["replaced"] = gone
+            else:
+                old = share.add_tip(old, platform, line, r.get("topic", ""))
             with open(path, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(share.add_tip(old, platform, line, r.get("topic", "")))
+                fh.write(old if old.endswith("\n") else old + "\n")
             r["change"] = line
         else:
             path = os.path.join(HOME, "lessons.md")
@@ -636,6 +738,9 @@ def improve(args):
         with open(os.path.join(folder, "improvements.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps({"date": datetime.date.today().isoformat(), **r}, ensure_ascii=False) + "\n")
     mine_ = f"your own tips/{platform}.md" + (f" › {r['topic']}" if r.get("topic") else "") if platform else "your own lessons"
+    if r.get("replaced"):
+        print("Replaced your old tip (its words are kept in learned.jsonl" + (" and the product's improvements.jsonl" if folder != "-" else "")
+              + f", to undo): {r['replaced'][:120]}")
     print("Saved to", "the product" if r["scope"] == "product" else ("the product log and " if folder != "-" else "") + mine_)
     if r["scope"] != "product":
         note = share.offer(r["change"])

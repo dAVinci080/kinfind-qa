@@ -313,6 +313,26 @@ def self_test():
     hunt("find", "testos", "night", "idle", want="testos (yours) › Waking up: **Limit:**")
     hunt("contribute", "preview", want="tips/testos.md › Waking up")
 
+    # a tip close to one already there waits until the call says: the same (replaces) or different
+    near = '"change":"**Limit:** test os drops a waiting job after one idle night. **Way around:** wake it using the clock alarm."'
+    tip = '{"wrong":"w","found_by":"user","why":"platform limit",' + near + ',"scope":"general","platform":"testos","topic":"Waking up"'
+    hunt("improve", "-", tip + "}", ok=False, want="may already say this")
+    hunt("improve", "-", tip + ',"replaces":"**Limit:** nothing starts so"}', ok=False, want="starts with")
+    hunt("improve", "-", tip + ',"replaces":"**Limit:** test os drops a waiting job after a night"}', want="Replaced your old tip")
+    mine_tips = open(os.path.join(home, "tips", "testos.md"), encoding="utf-8").read()
+    if "after one idle night" not in mine_tips or "after a night idle" in mine_tips or mine_tips.count("- **Limit:**") != 1:
+        bad("self-test", f"replaces should put the new wording in the old tip's place: {mine_tips[:300]}")
+    hunt("improve", "-", tip.replace("one idle night", "one idle night, test1") + ',"different":true}', want="Saved to")
+    skill_tip = next(t for t in text("tips/android.md").splitlines() if t.startswith("- **Limit:**"))
+    hunt("improve", "-", '{"wrong":"w","found_by":"user","why":"platform limit","change":"test2","scope":"general","platform":"android","replaces":'
+         + json.dumps(skill_tip[2:60]) + "}", ok=False, want="the skill's")
+    # the person's copy of a tip the skill has is shown once, from the skill, and stays in their file
+    personal("tips/android.md", skill_tip + " (lead)")
+    hunt("tips", "android", want="1 of your tips not shown")
+    if skill_tip not in open(os.path.join(home, "tips", "android.md"), encoding="utf-8").read():
+        bad("self-test", "hiding a copy must not remove it from the person's file")
+    os.remove(os.path.join(home, "tips", "android.md"))  # so the "me too" test below sees only its own lesson
+
     # "me too": an item the skill has already goes as a confirmation, with the skill's own text
     skill_lesson = next(line for line in text("lessons.md").splitlines() if line.startswith("- "))
     personal("lessons.md", skill_lesson)

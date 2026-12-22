@@ -101,3 +101,4 @@ When building or testing hits a platform limit and a way around it is found, rec
 - Use a topic that exists when one fits (`find android` lists them).
 - No product names, addresses, accounts or keys, and nothing that tells what the product does.
 - It goes to `tips/<platform>.md` in the personal folder (`~/.claude/kinfind-qa`), never into the skill's own files, and is shared like any other tip (`share.md`).
+- If a tip close to it is already there, `improve` saves nothing and prints the closest. Judge: if one of yours says the same limit, send again with `"replaces": "<the start of that tip>"` and the better wording takes its place; if the skill's says it, drop yours; if it's a different limit, send again with `"different": true`.
