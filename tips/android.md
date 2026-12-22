@@ -36,6 +36,18 @@ What Android (and the phone makers) won't allow, the way around it, and testing 
 - **Limit:** Android 15 draws apps edge to edge, under the status bar. **Way around:** apply window insets so content clears the bars. Proven: Android 15.
 - **Limit:** with targetSdk 36 on Android 16+, `onBackPressed` is never called. **Way around:** use `OnBackInvokedCallback`. Proven: Android 16 emulator.
 
+## Look and touch
+- **Limit:** the built-in Switch with a custom colour draws the "on" track at about 30% strength, so "on" can look dimmer than "off". **Way around:** use a custom switch, or compare both states side by side in every theme. Proven: Android 15; fix checked on the emulator.
+- **Limit:** Material buttons get the 48 dp touch minimum, but custom views (a "←" text, chips, list rows) don't. **Way around:** measure every custom tappable and give it 48×48 dp. Proven: Android 15 emulator.
+- **Limit:** the bottom home strip and the left and right back-swipe edges belong to the system. **Way around:** keep sliders, carousels and swipe-to-act controls out of them with `WindowInsetsCompat.Type.systemGestures()`. Proven: Android 15 (slider tested both ways on a locked phone).
+- **Limit:** status-bar icons follow the phone's theme, so an app-chosen light theme on a dark phone can have white icons on a white bar. **Way around:** set `isAppearanceLightStatusBars` from the app's own theme. Proven: Android 15.
+- **Limit:** since Android 14, font size goes up to 200%, and large text grows less than small text. **Way around:** text and line height in sp, never padding in sp; test at the maximum font size. (lead)
+- **Limit:** `ValueAnimator.areAnimatorsEnabled()` is false when the animator scale is 0 or battery saver is on, and animations jump straight to the end. **Way around:** design every animated screen so its end state is complete; test with animations off. (lead)
+- **Limit:** from Android 8.1, only the first notification in any one second makes a sound. **Way around:** don't rely on two quick notifications both being heard; post one. (lead)
+- Times: use `DateFormat.getTimeFormat(context)` so the phone's 12/24-hour setting wins. (lead)
+- An `AlertDialog` takes one positive, one negative and one neutral button at most. (lead)
+- Emoji in labels are drawn by the phone maker's font and change from device to device: use vector icons for UI symbols. (lead)
+
 ## Secrets on the phone
 - **Limit:** app settings are plain files anyone with debug access can read. **Way around:** encrypt tokens with an Android Keystore AES-GCM key; no library needed. Proven: Android 15.
 
@@ -51,3 +63,6 @@ What Android (and the phone makers) won't allow, the way around it, and testing 
 ## Testing tricks
 - Relaunching an activity that's already open drops its extras: force-stop first (`am start -S`) or use a flag that delivers the intent, and confirm the effect.
 - Before trusting a "signed out" message, compare with an unauthenticated request: a web page (200 html) while signed in is a different case.
+- Switch the phone's dark mode from adb with `cmd uimode night yes|no` to test "follow system" themes; set it back after.
+- Test sound settings with `cmd audio set-ringer-mode NORMAL|VIBRATE|SILENT`, and read `dumpsys notification` to see which sound and vibration a notification really got.
+- Maximum font size: Settings > Accessibility > Display size and text > Font size, tap + until the end.
