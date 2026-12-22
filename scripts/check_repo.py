@@ -1,5 +1,5 @@
 """Checks every pull request runs: file formats, the SKILL.md header, confirmations.json, a privacy scan, duplicates, the
-CHANGELOG line, and a self-test of sweep.py in throwaway folders. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
+CHANGELOG line, and a self-test of hunt.py in throwaway folders. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
 import datetime
 import glob
 import json
@@ -233,12 +233,12 @@ def self_test():
     with open(os.path.join(prod, "private-words.txt"), "w", encoding="utf-8") as fh:
         fh.write("Acme\n")
 
-    def sweep(*args, ok=True, want=None, never=None, root=ROOT):
-        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(root, "scripts", "sweep.py"), *args], env=env,
+    def hunt(*args, ok=True, want=None, never=None, root=ROOT):
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(root, "scripts", "hunt.py"), *args], env=env,
                            capture_output=True, text=True, encoding="utf-8")
         out = r.stdout + r.stderr
         if (r.returncode == 0) != ok or (want and want not in out) or (never and never in out):
-            bad("self-test", f"sweep.py {' '.join(args)[:60]} -> exit {r.returncode}: {out.strip()[:300]}")
+            bad("self-test", f"hunt.py {' '.join(args)[:60]} -> exit {r.returncode}: {out.strip()[:300]}")
         return r.stdout
 
     def settings(**change):
@@ -260,59 +260,63 @@ def self_test():
     plain = {k: v for k, v in env.items() if not k.startswith("KINFIND_")}
     for name, change in (("the old folder", {"HOME": user, "USERPROFILE": user}),
                          ("QA_SWEEP_HOME", {"QA_SWEEP_HOME": os.path.join(user, ".claude", "qa-sweep"), "HOME": home, "USERPROFILE": home})):
-        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "sweep.py"), "mine"],
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "hunt.py"), "mine"],
                            env={**plain, **change, "QA_SWEEP_OFFLINE": "1"}, capture_output=True, text=True, encoding="utf-8")
         if "A lesson kept from before the rename" not in r.stdout:
             bad("self-test", f"after the rename, {name} should still be read: {(r.stdout + r.stderr).strip()[:200]}")
     if os.path.exists(os.path.join(user, ".claude", "kinfind-qa")):
         bad("self-test", "with only the old folder there, nothing should make a new one")
 
-    sweep("find", "photo", "format")
-    sweep("show", "forms")
+    hunt("find", "photo", "format")
+    hunt("show", "forms")
     # platform tips: find looks up only the named platform and shows each tip under its topic; the platform alone lists topics
-    sweep("find", "android", "alarm", "doze", want="android › Running on time while the phone sleeps all night: **Limit:**", never="windows ›")
-    sweep("find", "android", want="android: Running on time")
-    sweep("find", "outside", "services", "refused", want="outside-services › ")
-    sweep("mine", want="SHARING, first use")
-    sweep("mine", want="What you get:")  # the first-use ask carries the pitch
-    sweep("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"Check Acme twice","scope":"general"}', ok=False, want="private")
-    sweep("improve", prod, '{"wrong":"Acme retry said try again forever","found_by":"user","why":"y","change":"Read every message after a retry.","scope":"general"}',
+    hunt("find", "android", "alarm", "doze", want="android › Running on time while the phone sleeps all night: **Limit:**", never="windows ›")
+    hunt("find", "android", want="android: Running on time")
+    hunt("find", "outside", "services", "refused", want="outside-services › ")
+    hunt("mine", want="SHARING, first use")
+    hunt("mine", want="What you get:")  # the first-use ask carries the pitch
+    hunt("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"Check Acme twice","scope":"general"}', ok=False, want="private")
+    hunt("improve", prod, '{"wrong":"Acme retry said try again forever","found_by":"user","why":"y","change":"Read every message after a retry.","scope":"general"}',
           want="SHARE-OFFER")  # sharing not chosen yet: offered at the lesson moment
-    sweep("share", "on")
-    sweep("improve", prod, '{"wrong":"Skipped the second tab","found_by":"user","why":"one tab only","change":"Open the same page in two tabs and change it in one.","scope":"general"}',
+    hunt("share", "on")
+    hunt("improve", prod, '{"wrong":"Skipped the second tab","found_by":"user","why":"one tab only","change":"Open the same page in two tabs and change it in one.","scope":"general"}',
           never="SHARE-OFFER")  # asked today: the weekly limit holds
-    sweep("contribute", "list", want="Read every message after a retry")
-    sweep("contribute", "preview", want="the product retry")  # evidence scrubbed: 'Acme' replaced
-    sweep("contribute", "preview", want="Learned from a tester")  # no name until the user chooses
-    sweep("share", "credit", "github")
-    sweep("contribute", "preview", want="Learned from @<your GitHub login>")
-    sweep("contribute", "send", ok=False, want="offline")
+    hunt("contribute", "list", want="Read every message after a retry")
+    hunt("contribute", "preview", want="the product retry")  # evidence scrubbed: 'Acme' replaced
+    hunt("contribute", "preview", want="Learned from a tester")  # no name until the user chooses
+    hunt("share", "credit", "github")
+    hunt("contribute", "preview", want="Learned from @<your GitHub login>")
+    hunt("contribute", "send", ok=False, want="offline")
 
     # a limit found while building: saved as one tip under its topic, found again by `find`, shared under its topic
     limit = '"change":"**Limit:** test os drops a waiting job after a night idle. **Way around:** wake it with the clock alarm. (lead)"'
-    sweep("improve", "-", '{"wrong":"the job never ran","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
+    hunt("improve", "-", '{"wrong":"the job never ran","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
           want="tips/testos.md › Waking up")
-    sweep("improve", "-", '{"wrong":"again","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
+    hunt("improve", "-", '{"wrong":"again","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
           ok=False, want="already says this")
-    sweep("improve", "-", '{"wrong":"w","found_by":"user","why":"y","change":"**Limit:** Acme hides it.","scope":"general","platform":"testos"}',
+    hunt("improve", "-", '{"wrong":"w","found_by":"user","why":"y","change":"**Limit:** Acme hides it.","scope":"general","platform":"testos"}',
           ok=False, want="private")  # no product folder: every recorded private word still blocks
-    sweep("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"a\\nb","scope":"general","platform":"testos"}', ok=False, want="one line")
-    sweep("tips", "testos", want="(yours)")  # a change check gets the person's own tips, from wherever their folder is
-    sweep("tips", "outside-services", want="===== outside-services")
-    sweep("prefs")  # prints the person's preferences, or says there are none yet
-    sweep("new", "-", "x", ok=False, want="needs the product's sweeps folder")
+    hunt("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"a\\nb","scope":"general","platform":"testos"}', ok=False, want="one line")
+    hunt("tips", "testos", want="(yours)")  # a change check gets the person's own tips, from wherever their folder is
+    hunt("tips", "outside-services", want="===== outside-services")
+    hunt("prefs")  # prints the person's preferences, or says there are none yet
+    old = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ROOT, "scripts", "sweep.py"), "find", "photo", "format"],
+                         env=env, capture_output=True, text=True, encoding="utf-8")
+    if old.returncode != 0 or "match" not in old.stdout:  # the old name still runs, for habits from before the rename
+        bad("self-test", f"sweep.py (old name) -> exit {old.returncode}: {(old.stdout + old.stderr).strip()[:300]}")
+    hunt("new", "-", "x", ok=False, want="needs the product's hunts folder")
     if os.path.exists(os.path.join(ROOT, "-")):
         bad("self-test", "a command given '-' made a folder called '-' in the skill")
     mine_tips = open(os.path.join(home, "tips", "testos.md"), encoding="utf-8").read()
     if "## Waking up\n- **Limit:** test os drops" not in mine_tips or tips_problems(mine_tips):
         bad("self-test", f"improve with a platform should write one tip under its topic: {mine_tips[:300]}")
-    sweep("find", "testos", "night", "idle", want="testos (yours) › Waking up: **Limit:**")
-    sweep("contribute", "preview", want="tips/testos.md › Waking up")
+    hunt("find", "testos", "night", "idle", want="testos (yours) › Waking up: **Limit:**")
+    hunt("contribute", "preview", want="tips/testos.md › Waking up")
 
     # "me too": an item the skill has already goes as a confirmation, with the skill's own text
     skill_lesson = next(line for line in text("lessons.md").splitlines() if line.startswith("- "))
     personal("lessons.md", skill_lesson)
-    preview = sweep("contribute", "preview", want="Confirms")
+    preview = hunt("contribute", "preview", want="Confirms")
     bundle = json.load(open(os.path.join(home, "outbox", "next.json"), encoding="utf-8"))
     if [c["text"] for c in bundle.get("confirms", [])] != [skill_lesson[2:]] or "confirmation" not in preview:
         bad("self-test", f"the confirmation should carry only the skill's own lesson: {bundle.get('confirms')}")
@@ -324,12 +328,12 @@ def self_test():
     with open(os.path.join(home, "shared.jsonl"), "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"id": "Ltest01", "state": "sent"}) + "\n")
     settings(news_seen=[])
-    sweep("mine", want="MERGED: your lesson")
-    sweep("mine", never="MERGED")
+    hunt("mine", want="MERGED: your lesson")
+    hunt("mine", never="MERGED")
     if share.contributions(text("CHANGELOG.md")):
         settings(news_seen=[])
-        sweep("mine", want="UPDATED: this copy now has")
-        sweep("mine", never="UPDATED")
+        hunt("mine", want="UPDATED: this copy now has")
+        hunt("mine", never="UPDATED")
 
     # the maintainer side: confirmations counted in a copy of the repo; a lead loses its label at 2; find/show say so
     copy = os.path.join(tempfile.mkdtemp(), "skill")
@@ -348,10 +352,10 @@ def self_test():
         bad("self-test", "a shared tip should land under its topic heading in the skill's tips file")
     rule = next(m.group(1) for m in re.finditer(r"^- \*\*(.+?)\*\*", text("tree/forms.md"), re.M))
     for key in (share.item_key(tip), share.item_key(tip), share.item_key(rule)):
-        sweep("contribute", "confirm", key, root=copy, want="confirm")
+        hunt("contribute", "confirm", key, root=copy, want="confirm")
     if "(lead)" in share.skill_text("tips/windows.md", copy):
         bad("self-test", "a tip confirmed by 2 testers still says (lead)")
-    sweep("show", "forms", rule.rstrip(".").split()[0], root=copy, want="(confirmed by 1 tester)")
+    hunt("show", "forms", rule.rstrip(".").split()[0], root=copy, want="(confirmed by 1 tester)")
     before = len(problems)
     confirmations(copy, "self-test confirmations.json")
     if len(problems) > before:

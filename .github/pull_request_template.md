@@ -7,5 +7,5 @@
 <!-- One line each: what went wrong in a real test that taught this. -->
 
 - [ ] No product names, people, addresses, paths or keys
-- [ ] Searched first (`sweep.py find ...`): it isn't already in the skill
+- [ ] Searched first (`hunt.py find ...`): it isn't already in the skill
 - [ ] CHANGELOG line under today's date

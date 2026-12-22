@@ -2,6 +2,9 @@
 
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
+## 2026-12-23
+- The method is now called a **hunt**: quick hunt, full hunt, `hunt.md` and `scripts/hunt.py`, and a product's folder is its hunts folder. "Hunt" is what people already say about bugs, and it says what Kinfind does: go after a bug's relatives. Nothing breaks: "full sweep" still calls Kinfind up, `scripts/sweep.py` still runs (it hands over to `hunt.py`), and a product's existing `sweeps/` folder works as it is. The step that was "hunt the mistake" is now "find the mistake", so "hunt" means one thing.
+
 ## 2026-12-22
 - Every question and offer now stands alone: where it came from, exactly which items it's about, where it would run (product, copy, branch or device) and what each answer leads to, so it makes sense to someone switching between several sessions. Offers come in the question pop-up too, marked "Offer" so they never look like a decision, with one line saying where the context is and the full context hidden with each answer. A change check may again end with an offer of the next step; answers get shorter only when that helps the user decide faster.
 - Wider UI coverage. New rules: meaning never rests on colour alone; one main action per screen, and only one thing shouts; things that look tappable are tappable; what you need is where thumb and eye expect it; nothing to remember from another screen; a tap acts on lift and sliding off cancels it; gestures match the platform's own apps and have a visible control; hover and focus pop-ups can be read and closed; changing a setting never jumps somewhere unasked; help in the same place on every screen; setup that can be skipped, redone and undone; notifications follow the phone's sound settings; nothing important vanishes on a timer; every field keeps its label while you type.

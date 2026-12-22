@@ -2,7 +2,7 @@
 
 How to judge and report, true on any product. One line each, newest last.
 
-Personal taste (ticket style, who decides what) belongs in your own `preferences.md`, and new lessons in your own `lessons.md`. `sweep.py mine` shows both.
+Personal taste (ticket style, who decides what) belongs in your own `preferences.md`, and new lessons in your own `lessons.md`. `hunt.py mine` shows both.
 
 - Open things the way a user would: from a list, a button, a notification. A direct link or a refresh is a different way in, and a bug seen only there is a smaller bug.
 - Judge by what people can see. Two nearly identical blues in different code are a cleanup note, not a bug.
@@ -31,7 +31,7 @@ Personal taste (ticket style, who decides what) belongs in your own `preferences
 - Before reporting that nothing was shown, look at the screenshot: a product can answer with a toast, a banner, a note next to the field or a changed button.
 - Before saying what the code does, read that part of the current code; a note, a ticket or an earlier answer is not proof.
 - Before deleting test data, check the result where the other person sees it: their screen, their inbox, the shared list.
-- Anything the user points to as looking wrong, in sketches and mock-ups too, is a bug: run the quick sweep in the same turn as the fix, not at the end.
+- Anything the user points to as looking wrong, in sketches and mock-ups too, is a bug: run the quick hunt in the same turn as the fix, not at the end.
 - In any automated or repeated test, confirm every trigger had its effect through an independent signal (server log, device log, saved result) before the next round, and stop the run early when a round shows no effect.
 - Before asking anyone to start a live test, confirm every recorder, log and screen capture is really capturing: read its output a few seconds in.
 - Before relying on a check that gates a destructive step or a verdict, dry-run it once: confirm it can pass and fail for the right reason.

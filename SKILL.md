@@ -1,13 +1,13 @@
 ---
 name: kinfind-qa
-description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Also tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick sweep runs by default), asks for a "full sweep", "where else does this happen", "does it work everywhere", "check the whole scope" or "what should we test", or wants a coverage plan for a feature or a new product; when planning a new app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release (not cosmetic changes); and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
+description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Also tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick hunt runs by default), asks for a "full hunt" (or "full sweep", its old name), "where else does this happen", "does it work everywhere", "check the whole scope" or "what should we test", or wants a coverage plan for a feature or a new product; when planning a new app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release (not cosmetic changes); and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
 ---
 
 # Kinfind
 
 Find one bug. Catch its whole family. And tell whoever builds what the platform won't allow, before it bites.
 
-A regression check replays one bug. A sweep asks: **what mistake made this bug, what rule did it break, and where else could either be true?**
+A regression check replays one bug. A hunt asks: **what mistake made this bug, what rule did it break, and where else could either be true?**
 
 Test and report only. Never change the product's code.
 
@@ -27,13 +27,13 @@ Offer the useful next step when there is one. Make an answer shorter only when t
 
 ## Scripts
 
-`S` is `scripts/sweep.py` in this skill's own folder, run with `python -X utf8 $S …`; `D` is the product's sweeps folder; `-` (no folder yet) works only with `improve`. Never read a whole tree, map or test suite: look things up. `find <words>` gives the rules and platform tips that match.
+`S` is `scripts/hunt.py` in this skill's own folder, run with `python -X utf8 $S …`; `D` is the product's hunts folder; `-` (no folder yet) works only with `improve`. Never read a whole tree, map or test suite: look things up. `find <words>` gives the rules and platform tips that match.
 
 ## What to read when
 
 | When | Read |
 |---|---|
-| The user points to, shares or confirms a bug, asks for a sweep, "where else", "what should we test" or a coverage plan, or a new product starts | `sweep.md`, all of it: the two trees, the bug card, every lookup command, the four levels, the quick and full sweep, safety, reporting, starting on a new product |
+| The user points to, shares or confirms a bug, asks for a hunt, "where else", "what should we test" or a coverage plan, or a new product starts | `hunt.md`, all of it: the two trees, the bug card, every lookup command, the four levels, the quick and full hunt, safety, reporting, starting on a new product |
 | A possible bug needs the user's decision; the start of a session on a product; the user wraps up | `decide.md` |
 | A testing mistake surfaced or a platform limit was hit; `mine` printed `UPDATE`, `UPDATED` or `MERGED` | `learn.md` |
 | `improve` printed `SHARE-OFFER`; `mine` printed `SHARING`; the user asks about sharing | `share.md` |
@@ -59,9 +59,9 @@ Most platform limits turn up in the middle of building, after a change, not at t
 
 Not for cosmetic changes (texts, colours, layout). Once per change, not once per message.
 
-**How:** run `tips <platform>` (such as `tips android`). It prints the platform's whole tips file, this skill's and the person's own, from wherever their folder is, so no limit is missed because the plan uses other words. Also run `tips outside-services` when the change talks to a service you don't own. If a platform's tips grow past about 15,000 characters, look up by topic instead (`find <platform>` lists the topics). Never load `sweep.md` or the trees for a change check.
+**How:** run `tips <platform>` (such as `tips android`). It prints the platform's whole tips file, this skill's and the person's own, from wherever their folder is, so no limit is missed because the plan uses other words. Also run `tips outside-services` when the change talks to a service you don't own. If a platform's tips grow past about 15,000 characters, look up by topic instead (`find <platform>` lists the topics). Never load `hunt.md` or the trees for a change check.
 
-Also run `prefs` (the person's own preferences: use one only when its reason fits this product's purpose) and, when the product has a sweeps folder, read its `rules.md`: its purpose and the choices made for it, which win. When a choice isn't covered, or you can't tell whether a reason fits, ask; save the answer with its reason in the product's `rules.md`, or in the personal `preferences.md` if it's meant for everything.
+Also run `prefs` (the person's own preferences: use one only when its reason fits this product's purpose) and, when the product has a hunts folder, read its `rules.md`: its purpose and the choices made for it, which win. When a choice isn't covered, or you can't tell whether a reason fits, ask; save the answer with its reason in the product's `rules.md`, or in the personal `preferences.md` if it's meant for everything.
 
 **Answer** as fully as the change needs, the most important first, in plain words:
 - what won't work as planned, and the way around it

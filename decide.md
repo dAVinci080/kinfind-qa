@@ -26,7 +26,7 @@ Keep one way to postpone in every question. What each answer leads to:
 
 **A question must stand alone.** The user may see only the pop-up, between other sessions: where it came from, what happens, where (product, copy, branch or device), how often, what was not checked. Name the items it's about. Say what each answer will lead to (see "Questions and offers" in SKILL.md). Suggest one only when the facts support it.
 
-**Don't interrupt.** Collect questions and ask up to 4 together at a natural stop: after a sweep, before a hand-over, when the user wraps up. Never in the middle of a test.
+**Don't interrupt.** Collect questions and ask up to 4 together at a natural stop: after a hunt, before a hand-over, when the user wraps up. Never in the middle of a test.
 
 **Working it out** is a conversation, not a delay:
 1. Say what makes it unclear: who is responsible, what was intended, how many users meet it, or which rule applies.
@@ -35,6 +35,6 @@ Keep one way to postpone in every question. What each answer leads to:
 4. When the user pushes back, test their point instead of defending the first view. Add what was learned as `evidence`.
 5. End with a decision **and a rule** in their words, so the next similar case is settled without asking.
 
-**Waiting is not forgetting.** At the start of a session on a product, and after every sweep, run `pending D due`. When any other work touches a waiting item (another browser, production, a related ticket or code change), add it with `decide` as evidence. That marks it as news. Bring an item back on news, or after 30 days. Never ask again with nothing new before that.
+**Waiting is not forgetting.** At the start of a session on a product, and after every hunt, run `pending D due`. When any other work touches a waiting item (another browser, production, a related ticket or code change), add it with `decide` as evidence. That marks it as news. Bring an item back on news, or after 30 days. Never ask again with nothing new before that.
 
 **When the user wraps up** ("anything else?", "that's all", "done for today"), run `pending D end` and show those questions again.
