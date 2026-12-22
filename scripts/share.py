@@ -124,7 +124,8 @@ def append_jsonl(name, rows):
 def remember(folder, record):
     """Called by `improve` for every general lesson or tip: keep what went wrong (the evidence) and where private words live.
     folder is "-" when there is no product folder yet."""
-    append_jsonl("learned.jsonl", [{"text": record["change"].strip(), "wrong": record.get("wrong", ""), "why": record.get("why", "")}])
+    append_jsonl("learned.jsonl", [{"text": record["change"].strip(), "wrong": record.get("wrong", ""), "why": record.get("why", ""),
+                                    **({"replaced": record["replaced"]} if record.get("replaced") else {})}])
     if folder == "-":
         return
     folder = os.path.abspath(folder)

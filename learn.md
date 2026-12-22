@@ -23,6 +23,6 @@ Then make the change real. A lesson that only sits in a log changes nothing. If 
 | general rule or variation | `tree/<area>.md` in the personal folder, same layout as the skill's tree |
 | kind of mistake | `mistakes.md` in the personal folder |
 | words that mean the same | `words.md` in the personal folder |
-| platform limit and the way around it, or a tip true only on one platform or tool | `tips/<platform>.md` in the personal folder, one line under its `## Topic`: `improve` with `platform` and `topic` writes it there |
+| platform limit and the way around it, or a tip true only on one platform or tool | `tips/<platform>.md` in the personal folder, one line under its `## Topic`: `improve` with `platform` and `topic` writes it there; a tip close to one already there waits for `"replaces"` or `"different": true` (SKILL.md, Record a limit) |
 
 **The personal folder is `~/.claude/kinfind-qa`** (or `KINFIND_HOME`; a `~/.claude/qa-sweep` from before the rename is used as it is, so nothing learned is lost). Never write into the skill's own files during a hunt: an update would overwrite them. Learning there is always on, whatever the user chose about sharing: it fits the skill to the way they work.
