@@ -35,6 +35,19 @@ Opened 2026-12-17 unless marked "search excerpt".
 - **S27** https://developsense.com/blog/2012/07/few-hiccupps : oracles.
 - **S28** https://www.nngroup.com/articles/ten-usability-heuristics/ : ten heuristics.
 
+S29 to S38 opened 2026-12-22. developer.android.com figures (48 dp, 200%, one sound per second) stay "(lead)" until a device test confirms them.
+
+- **S29** https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/ : the nine new 2.2 criteria; 4.1.1 removed. Criteria text from S2 (WCAG 2.2): 1.3.4, 1.4.1, 1.4.12, 1.4.13, 2.2.1, 2.5.1, 2.5.2, 2.5.4, 3.2.1 to 3.2.4, 3.2.6, 3.3.2, 3.3.4.
+- **S30** https://developer.android.com/guide/topics/ui/accessibility/apps : 48×48 dp, contrast, describing elements, decorative icons.
+- **S31** https://developer.apple.com/design/human-interface-guidelines/accessibility : 44×44 pt default, 28×28 pt minimum, ~12 pt padding, 200% text, Reduce Motion, colour, time-boxed elements, gesture alternatives. Also `/dark-mode`, `/buttons`, `/gestures` on the same site. The pages load by script; the text was read from Apple's own data files for them (`developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json`).
+- **S32** https://developer.android.com/develop/ui/views/layout/edge-to-edge : system bar, cutout and gesture insets; status-bar icon colour.
+- **S33** https://developer.android.com/about/versions/14/features#non-linear-font-scaling : 200% font, sp units.
+- **S34** https://developer.android.com/reference/android/text/format/DateFormat : 12/24-hour preference.
+- **S35** https://developer.android.com/develop/ui/compose/components/button : button emphasis; filled "ideally for only one action on a page".
+- **S36** https://developer.android.com/develop/ui/views/components/dialogs : positive, negative, neutral buttons.
+- **S37** https://developer.android.com/develop/ui/views/notifications/build-notification : tap action, full-screen only when urgent, user controls channels, one sound per second.
+- **S38** https://developer.android.com/reference/android/animation/ValueAnimator#areAnimatorsEnabled() : animations off.
+
 ## Media
 
 Read = page opened. Search = seen only as a search summary, so confirm before quoting.

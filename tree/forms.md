@@ -6,6 +6,7 @@
 - **What you type is what everyone sees.** *emoji; *line breaks; *links; *quotes, `&`, `<b>` → shown as text; joined emoji (family, flags, skin tone); right-to-left, and mixed with English; spaces at start and end; only spaces → counts as empty; the words `null` or `0`.
 - **Long content never breaks the layout.** *long word with no spaces; *long link; many lines; long text in buttons, tabs, cards, titles and notifications.
 - **Paste and autofill count as typing.** *paste plain; *paste formatted → clean; *browser autofill; cut, undo, redo; paste an image into a text box.
+- **Every field says what goes in it, and keeps saying it while you type.** *label still visible after typing (placeholder is not a label); *format shown for dates, phones, codes; required fields marked in words.
 
 ## Field > getting it checked
 - **A mistake is shown next to the field, in words, and nothing is lost.** *required field empty; *several mistakes at once; *fix one → its message goes; *other fields keep their values; error named in text, not by colour alone; error below the fold → brought into view; server refuses what the page allowed.

@@ -7,6 +7,7 @@
 
 ## Account > logging in
 - **The right details let you in; wrong ones never say which part was wrong.** *correct; *wrong password; *unknown account → same message, same speed; *after log-in, return to the page first asked for; password with spaces or Unicode; password filled by a manager.
+- **Logging in needs no memory test or puzzle.** *paste allowed; *password manager; other way than a puzzle; time limit can be extended.
 - **Guessing is slowed down without locking out the owner.** many wrong tries on one account → limited (NIST ceiling: 100 in a row); reset still works while locked.
 - **Social log-in always ends in the right account.** *first time; *returning; *cancel at provider; email matches an existing password account; provider gives no email; hidden or relay email; pop-up blocked; provider down.
 
