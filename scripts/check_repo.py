@@ -1,5 +1,5 @@
-"""Checks every pull request runs: file formats, confirmations.json, a privacy scan, duplicates, the CHANGELOG line, and a
-self-test of sweep.py in throwaway folders. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
+"""Checks every pull request runs: file formats, the SKILL.md header, confirmations.json, a privacy scan, duplicates, the
+CHANGELOG line, and a self-test of sweep.py in throwaway folders. Standard library only.  python -X utf8 scripts/check_repo.py [--base <git sha>]"""
 import datetime
 import glob
 import json
@@ -62,6 +62,48 @@ def formats():
                 bad(rel, "no version: every commit is a release")
         except ValueError as e:
             bad(rel, f"not valid JSON ({e})")
+
+
+def header_problems(txt):
+    """What would stop a YAML reader, Claude Code's included, from reading a SKILL.md header. Standard library only, so it
+    checks the one form the header uses: a '---' line, one 'key: value' per line, a closing '---' line."""
+    lines = txt.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return ["it must start with a '---' line"]
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), None)
+    if end is None:
+        return ["it has no closing '---' line"]
+    found, out = {}, []
+    for n, line in enumerate(lines[1:end], 2):
+        m = re.fullmatch(r"([a-z][a-z0-9_-]*): (.*)", line)
+        if not m:
+            out.append(f"line {n} isn't 'key: value' on one line")
+            continue
+        key, value = m.group(1), m.group(2).strip()
+        if key in found:
+            out.append(f"line {n}: {key} is there twice")
+        found[key] = value
+        if value[:1] in ("'", '"'):
+            if len(value) < 2 or value[-1] != value[0]:
+                out.append(f"line {n}: {key} opens a quote it doesn't close")
+            continue
+        if value[:1] and value[0] in ",[]{}#&*!|>%@`" or re.match(r"[-?:](\s|$)", value):
+            out.append(f"line {n}: {key} starts with '{value[0]}', which YAML reads as syntax; put the value in quotes")
+        if ": " in value or value.endswith(":"):
+            out.append(f"line {n}: {key} has ': ' inside, which YAML reads as a second key; use ' - ' or put the value in quotes")
+        if "\t" in value:
+            out.append(f"line {n}: {key} has a tab; use spaces")
+        if " #" in value:
+            out.append(f"line {n}: {key} has ' #', and YAML drops everything after it as a comment")
+    for key in ("name", "description"):
+        if not found.get(key):
+            out.append(f"{key} is missing or empty")
+    return out
+
+
+def header():
+    for problem in header_problems(text("SKILL.md")):
+        bad("SKILL.md header", problem)
 
 
 def item_files(root=ROOT):
@@ -281,13 +323,17 @@ def unit_test():
     if share.item_key("- **Every format works.** a; b") != share.item_key("Every format works") or \
             share.item_key("- A tip. (lead)") != share.item_key("A tip."):
         bad("unit-test", "item_key must not change with variations or the (lead) label")
+    if header_problems("---\nname: x\ndescription: Kinfind: find one bug\n---\n") == [] or \
+            header_problems("---\nname: x\ndescription: Find bugs #1\n---\n") == [] or \
+            header_problems("---\nname: x\ndescription: Kinfind - find one bug, catch its whole family.\n---\n"):
+        bad("unit-test", "header_problems must catch ': ' and ' #' in a plain value and pass a plain one")
     if share.marketplace() != "kinfind-qa":  # a git checkout, not a plugin copy
         bad("unit-test", f"marketplace() outside the plugin cache should be kinfind-qa: {share.marketplace()}")
 
 
 if __name__ == "__main__":
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv and len(sys.argv) > sys.argv.index("--base") + 1 else ""
-    for step in (formats, confirmations, privacy, duplicates, lambda: changelog(base), unit_test, self_test):
+    for step in (formats, header, confirmations, privacy, duplicates, lambda: changelog(base), unit_test, self_test):
         step()
     if problems:
         print("FAILED\n- " + "\n- ".join(problems))
