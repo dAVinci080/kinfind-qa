@@ -6,8 +6,15 @@ Tree files (tree/*.md, packs/*.md):
   - **Rule that must always be true.** variation; variation; *common variation
 Extra indented lines under a rule belong to it.
 
+Tips files (tips/*.md, one per platform, e.g. android.md, outside-services.md):
+  # Platform
+  ## Topic
+  - **Limit:** what the platform won't allow. **Way around:** what works instead. Proven: <OS/device>.   (or "(lead)")
+  - A testing tip, one line.
+`find` searches them next to the trees.
+
 What is learned or personal never goes in the skill itself, so an update can't overwrite it. It lives in
-~/.claude/kinfind-qa (or the folder in KINFIND_HOME; a ~/.claude/qa-sweep from before the rename keeps working): lessons.md, preferences.md, mistakes.md, words.md, gaps.jsonl, tree/*.md.
+~/.claude/kinfind-qa (or the folder in KINFIND_HOME; a ~/.claude/qa-sweep from before the rename keeps working): lessons.md, preferences.md, mistakes.md, words.md, gaps.jsonl, tree/*.md, tips/*.md.
 Sharing the general part of it with the main skill is in share.py.
 """
 import collections
@@ -124,17 +131,111 @@ def search(want):
     return [[row[-1] for row in sorted(rows)] for rows in (exact, alike, partly)]
 
 
+def tip_files():
+    """platform -> its tips files, the skill's first, then the personal folder's."""
+    out = collections.defaultdict(list)
+    for d in (SKILL, HOME):
+        for p in sorted(glob.glob(os.path.join(d, "tips", "*.md"))):
+            out[name(p).lower()].append(p)
+    return out
+
+
+def tips_cmd(args):
+    """tips <platform> -> the whole tips file for one platform: the skill's, then this person's own, from wherever their
+    folder is (new name, old name, or KINFIND_HOME). What a change check reads. Without a platform: the platforms there are."""
+    files = tip_files()
+    if not args:
+        print("Platforms: " + ", ".join(sorted(files)))
+        return
+    key = "-".join(args).lower()
+    if key not in files:
+        sys.exit(f"No tips for {key} yet. Platforms: " + ", ".join(sorted(files)))
+    for path in files[key]:
+        print(f"===== {label(path)}: {path}")
+        with open(path, encoding="utf-8") as fh:
+            print(fh.read().rstrip())
+
+
+def prefs(args):
+    """prefs -> this person's own preferences (how they want things built, tested and reported), from wherever their folder
+    is. Each says why; apply one only when its reason fits what is being built. Never shared."""
+    path = os.path.join(HOME, "preferences.md")
+    if not os.path.exists(path):
+        print("No preferences recorded yet. When a choice comes up that nothing covers, ask, then save it with its reason.")
+        return
+    with open(path, encoding="utf-8") as fh:
+        print(fh.read().rstrip())
+
+
+def tips(path):
+    """Yield (topic, line) for every tip in a tips file."""
+    topic = ""
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip()
+            if line.startswith("## "):
+                topic = line[3:].strip()
+            elif line.startswith("- "):
+                yield topic, line[2:]
+
+
+def search_tips(want):
+    """-> (tips with every word or a similar one, best first, as 'platform › topic: tip', topped up with the closest when
+    fewer than 3; the platforms named; the words left).
+    A word (or words, for outside-services) naming a tips file keeps the search to that platform."""
+    files, joined = tip_files(), f" {' '.join(want)} "
+    named = [p for p in files if f" {p} " in joined or f" {p.replace('-', ' ')} " in joined]
+    for p in named:
+        joined = joined.replace(f" {p} ", " ").replace(f" {p.replace('-', ' ')} ", " ")
+    rest, same, note, hits = joined.split(), similar(), confirmed(), []
+    for platform, paths in files.items():
+        if named and platform not in named:
+            continue
+        for path in paths:
+            for topic, tip in tips(path):
+                head, text = f"{platform} {topic}".lower(), tip.lower()
+                n, score = 0, 0
+                for w in rest:
+                    if has(head, [w]) or has(text, [w]):
+                        n, score = n + 1, score + (6 if has(head, [w]) else 3)
+                    elif has(head, same.get(stem(w), ())) or has(text, same.get(stem(w), ())):
+                        n, score = n + 1, score + (2 if has(head, same.get(stem(w), ())) else 1)
+                if n:
+                    hits.append((-n, -score, n == len(rest), f"{label(path)} › {topic or '-'}: {tip}{note(tip)}"))
+    hits.sort()
+    full = [h[-1] for h in hits if h[2]]
+    return full + ([h[-1] for h in hits if not h[2]][:6 - len(full)] if len(full) < 3 else []), named, rest
+
+
+def topics(platforms):
+    """find <platform> alone: its topics, with how many tips each holds."""
+    for p in platforms:
+        for path in tip_files()[p]:
+            count = collections.Counter(topic for topic, _ in tips(path))
+            print(f"{label(path)}: " + "; ".join(f"{t or '-'} ({n})" for t, n in count.items()))
+
+
 def find(args):
     want = words(args)
-    exact, alike, partly = search(want)
+    found, platforms, rest = search_tips(want)
+    if platforms and not rest:  # a platform alone: its topics, then the rules that name it, as before
+        topics(platforms)
+        found, rest = [], want
+    exact, alike, partly = search(rest)
     for line in exact[:20]:
         print(line)
     if len(exact) < 5 and alike:
         print("Similar wording:")
         for line in alike[:8]:
             print("  " + line)
-    if exact or alike:
-        print(f"({len(exact)} match, {len(alike)} similar. If none of them fits, record it: gap \"...\")")
+    if found:
+        print("Platform tips (what it won't allow, the way around, how to test):")
+        for line in found[:8]:
+            print("  " + line)
+    if exact or alike or found:
+        print(f"({len(exact)} match, {len(alike)} similar, {len(found)} tips. If none of them fits, record it: gap \"...\")")
+        return
+    if platforms and rest == want:
         return
     if partly:
         print("Nothing covers all of that. Closest:")
@@ -491,26 +592,51 @@ def grid(args):
 
 
 def improve(args):
-    """improve <dir> '{"wrong": ..., "found_by": "user|claude", "why": ..., "change": ..., "scope": "general|product|both"}'"""
-    r = json.loads(args[1])
+    """improve <dir> '{"wrong": ..., "found_by": "user|claude", "why": ..., "change": ..., "scope": "general|product|both"}'
+    With "platform" (and best a "topic"), "change" is one tip line, such as a platform limit and the way around it, and goes to
+    tips/<platform>.md in the personal folder, under '## <topic>'. <dir> is "-" when there is no product folder yet."""
+    import share
+    r, folder = json.loads(args[1]), args[0]
     missing = [k for k in ("wrong", "found_by", "why", "change", "scope") if not r.get(k)]
     if missing or r["scope"] not in ("general", "product", "both"):
         sys.exit(f"Not saved: needs {missing or 'scope general, product or both'}")
+    if folder == "-" and r["scope"] == "product":
+        sys.exit("Not saved: a product lesson needs the product's folder")
+    platform = re.sub(r"[^a-z0-9-]+", "-", r.get("platform", "").strip().lower()).strip("-")
+    if platform and (r["scope"] == "product" or "\n" in r["change"].strip()):
+        sys.exit("Not saved: a tip is general (scope general or both) and one line")
     if r["scope"] != "product":
-        private = os.path.join(args[0], "private-words.txt")
-        bad = [w for w in open(private, encoding="utf-8").read().lower().split() if w in r["change"].lower()] if os.path.exists(private) else []
+        private = os.path.join(folder, "private-words.txt")
+        if folder != "-":
+            bad = [w for w in open(private, encoding="utf-8").read().lower().split() if w in r["change"].lower()] if os.path.exists(private) else []
+        else:  # no product folder: every private word this person has recorded
+            bad = [w for w in share.private_words() if re.search(rf"(?i)(?<!\w){re.escape(w)}(?!\w)", r["change"])]
         if bad:
-            sys.exit(f"Not saved: the general lesson names something private ({', '.join(bad)}). Reword 'change'.")
+            sys.exit(f"Not saved: the general lesson names something private ({', '.join(sorted(set(bad)))}). Reword 'change'.")
         os.makedirs(HOME, exist_ok=True)
-        path = os.path.join(HOME, "lessons.md")
-        new = not os.path.exists(path)
-        with open(path, "a", encoding="utf-8", newline="\n") as fh:
-            fh.write(("# Your lessons\n\n" if new else "") + f"- {r['change'].strip()}\n")
-        import share
-        share.remember(args[0], r)
-    with open(os.path.join(args[0], "improvements.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps({"date": datetime.date.today().isoformat(), **r}, ensure_ascii=False) + "\n")
-    print("Saved to", "the product" if r["scope"] == "product" else "the product log and your own lessons")
+        if platform:
+            line = r["change"].strip()
+            line = line[2:] if line.startswith("- ") else line
+            same = share.core(line)
+            if any(share.core(tip) == same for p in tip_files().get(platform, []) for _, tip in tips(p)):
+                sys.exit(f"Not saved: tips/{platform}.md already says this")
+            path = os.path.join(HOME, "tips", platform + ".md")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(share.add_tip(old, platform, line, r.get("topic", "")))
+            r["change"] = line
+        else:
+            path = os.path.join(HOME, "lessons.md")
+            new = not os.path.exists(path)
+            with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                fh.write(("# Your lessons\n\n" if new else "") + f"- {r['change'].strip()}\n")
+        share.remember(folder, r)
+    if folder != "-":
+        with open(os.path.join(folder, "improvements.jsonl"), "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps({"date": datetime.date.today().isoformat(), **r}, ensure_ascii=False) + "\n")
+    mine_ = f"your own tips/{platform}.md" + (f" › {r['topic']}" if r.get("topic") else "") if platform else "your own lessons"
+    print("Saved to", "the product" if r["scope"] == "product" else ("the product log and " if folder != "-" else "") + mine_)
     if r["scope"] != "product":
         note = share.offer(r["change"])
         if note:
@@ -582,12 +708,18 @@ def pending(args):
 
 COMMANDS = {"decide": (decide, 2), "pending": (pending, 1), "new": (new_plan, 2), "ready": (check_plan, 2), "finish": (finish, 2), "find": (find, 1), "show": (show, 1), "places": (places, 1), "map": (in_map, 1), "words": (in_words, 2),
             "checks": (checks, 2), "log": (log, 2), "grid": (grid, 2), "recent": (recent, 2), "improve": (improve, 2), "review": (review, 1),
-            "gap": (gap, 1), "gaps": (gaps, 0), "mine": (mine, 0),
+            "gap": (gap, 1), "gaps": (gaps, 0), "mine": (mine, 0), "tips": (tips_cmd, 0), "prefs": (prefs, 0),
             "share": (lambda a: __import__("share").share(a), 0), "contribute": (lambda a: __import__("share").contribute(a), 0)}
+
+# commands whose first argument is the product's sweeps folder; `-` (no folder yet) is only for `improve`
+NEEDS_FOLDER = {"decide", "pending", "new", "ready", "finish", "places", "map", "words", "checks", "log", "grid", "recent", "review"}
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS or len(sys.argv) - 2 < COMMANDS[sys.argv[1]][1]:
-        sys.exit("Usage: sweep.py " + " | ".join(COMMANDS) + "   (see SKILL.md)")
+        sys.exit("Usage: sweep.py " + " | ".join(COMMANDS) + "   (see SKILL.md, sweep.md, decide.md, learn.md, share.md)")
+    if sys.argv[1] in NEEDS_FOLDER and sys.argv[2] == "-":
+        sys.exit(f"`{sys.argv[1]}` needs the product's sweeps folder. Make one first (sweep.md, Starting on a new product); "
+                 "only `improve` works without one.")
     COMMANDS[sys.argv[1]][0](sys.argv[2:])

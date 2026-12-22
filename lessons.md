@@ -43,3 +43,6 @@ Personal taste (ticket style, who decides what) belongs in your own `preferences
 - End every alert a check started (or confirm none is active) before the next check, and assert it from the notification list, not from memory.
 - Before using a date, schedule or per-person setting as evidence, confirm it for that person (ask or read it from the product); never infer it from the country's usual week or a default.
 - Design diagnostics for the unknown: for every failure record its neighbours (other signals at the same moment), ancestors (device, OS, OEM, network, account and site state that could cause it) and successors (what the user saw and did next), enough to answer what did the person see and why without the device.
+- Make test states with debug-only hooks inside the app (preview an alert, simulate a setting, point at a fake server) instead of hand-editing saved data, and check that the release build has none of them.
+- Before a test that changes saved data, back it up, and restore it exactly afterwards.
+- Check that turning a scheduled job off cancels the real trigger (the system alarm or job), not just a flag in the app.
