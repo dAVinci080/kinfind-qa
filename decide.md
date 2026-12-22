@@ -6,7 +6,7 @@ Read when a possible bug needs the user's decision, when `pending` shows somethi
 |---|---|
 | `decide D '<json>'` · `pending D end` | save a question for the user or its answer · what still waits (`end`, `due`, `all`) |
 
-Every possible bug needs the user's decision before it's recorded. Use the question pop-up (`AskUserQuestion`) exactly where you would otherwise write "Should I add this to the checks?" in the chat, so the user clicks instead of typing. Everything else (advice, trade-offs, next steps) stays in the normal message. Save each question first with `decide`, so nothing depends on the conversation surviving.
+Every possible bug needs the user's decision before it's recorded. Use the question pop-up (`AskUserQuestion`) exactly where you would otherwise write "Should I add this to the checks?" in the chat, so the user clicks instead of typing. Offers of a next step go in the pop-up too, marked as offers (see "Questions and offers" in SKILL.md). Advice and trade-offs stay in the normal message. Save each question first with `decide`, so nothing depends on the conversation surviving.
 
 **The answers fit the case.** They are not a fixed list. The pop-up holds up to 4, and the user can always type their own.
 
@@ -24,7 +24,7 @@ Keep one way to postpone in every question. What each answer leads to:
 - **Let's work it out:** state `working it out`, see below.
 - **Not now:** state `end of session`. When it comes back at the end, offer **Decide later** instead: state `waiting`, the long list.
 
-**A question must stand alone.** The user may see only the pop-up: what happens, where, how often, what was not checked. Say what each answer will lead to. Suggest one only when the facts support it.
+**A question must stand alone.** The user may see only the pop-up, between other sessions: where it came from, what happens, where (product, copy, branch or device), how often, what was not checked. Name the items it's about. Say what each answer will lead to (see "Questions and offers" in SKILL.md). Suggest one only when the facts support it.
 
 **Don't interrupt.** Collect questions and ask up to 4 together at a natural stop: after a sweep, before a hand-over, when the user wraps up. Never in the middle of a test.
 
