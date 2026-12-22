@@ -29,7 +29,7 @@ Offer the useful next step when there is one. Make an answer shorter only when t
 
 Prompts and plans describe the happy path. People later need to change their mind, and that part is what gets forgotten. For everything a feature lets someone create, open, start, choose, turn on or send, ask these before the happy path:
 - **edit it later:** change what was made or chosen, and see the change everywhere it shows
-- **cancel halfway:** stop while it's being filled in, sent, loaded or run, with nothing half-done left behind
+- **cancel halfway:** stop while it's being filled in, sent, loaded or run, with nothing half-done left behind. Cancelling or closing something half-made (a new post, form, message, setup) asks what to do with it: discard it, keep it as a draft, or keep going. It's never thrown away silently, and never kept without saying where
 - **undo it:** take back the last action, exactly
 - **close or dismiss it:** every window, tab, panel, message and alert it opens closes in the usual ways, and can be brought back
 - **remove it:** delete or turn it off, with whatever depends on it handled and explained

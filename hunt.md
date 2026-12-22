@@ -88,7 +88,7 @@ One common browser, test environment.
 
 ## "What should we test" and coverage plans
 
-List the unhappy paths of everything in scope first (SKILL.md: edit later, cancel halfway, undo, close or dismiss, remove, change the decision, when it goes wrong), then the happy path, then the rest of the journey (`walk.md` when the product has none of its own). Mark each unhappy path the product has no answer for as a gap for the user, not only as a test.
+List the unhappy paths of everything in scope first (SKILL.md: edit later, cancel halfway, including discard / keep as draft / keep going for anything half-made, undo, close or dismiss, remove, change the decision, when it goes wrong), then the happy path, then the rest of the journey (`walk.md` when the product has none of its own). Mark each unhappy path the product has no answer for as a gap for the user, not only as a test.
 
 ## Full hunt: only when the user asks
 
