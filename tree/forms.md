@@ -17,7 +17,7 @@
 ## Form > sending
 - **One intent makes one result.** *double click; *Enter plus click; *slow connection, click again; refresh after sending; back, then send again; two tabs; retry after a timeout that had in fact worked; button shows it is busy.
 - **Enter does what people expect there.** *single-line → sends; *multi-line → as labelled; Shift+Enter; Enter to accept a Japanese or Chinese suggestion → must not send.
-- **Half-written work survives.** *close by mistake; *refresh; *go back; session expired; crash; switch account → draft not shown to the next person; draft cleared after sending.
+- **Half-written work survives.** *close by mistake; *refresh; *go back; *Cancel or close on a half-made creation warns that the changes will be discarded and offers Discard / Save as draft / Keep editing (never thrown away silently; a saved draft says where it is); session expired; crash; switch account → draft not shown to the next person; draft cleared after sending.
 - **Nobody is asked twice for the same thing.** *returning to an earlier step; *same address for billing and delivery; details kept after an error. WCAG 3.3.7, level A.
 
 ## Choice control > picking
