@@ -69,7 +69,7 @@ The script holds the gate. `new` makes a plan with every stop of the product's j
 2. **Check its history:** tickets, chat, meetings, earlier tests, open branches and pull requests. Known, parked, by design, or being built right now? If so, tell the user first.
 3. `new D <id> quick` and fill in the card.
 4. **Find the mistake** with its row in `mistakes.md`, by searching, not guessing. Follow the bug's own words with `words`.
-5. **Draw three rings,** each wider than the last:
+5. **Draw three rings,** each wider than the last. Ring 1 starts with the bug's own unhappy paths (SKILL.md): editing it later, cancelling, undoing, closing, removing, changing the decision.
 
 | Ring | Question | From "HEIC is refused on the phone page" | At least |
 |---|---|---|---|
@@ -85,6 +85,10 @@ The script holds the gate. `new` makes a plan with every stop of the product's j
 10. **Report** (below) and offer the full hunt.
 
 One common browser, test environment.
+
+## "What should we test" and coverage plans
+
+List the unhappy paths of everything in scope first (SKILL.md: edit later, cancel halfway, undo, close or dismiss, remove, change the decision, when it goes wrong), then the happy path, then the rest of the journey (`walk.md` when the product has none of its own). Mark each unhappy path the product has no answer for as a gap for the user, not only as a test.
 
 ## Full hunt: only when the user asks
 

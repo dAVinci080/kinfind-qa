@@ -1,6 +1,6 @@
 ---
 name: kinfind-qa
-description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Also tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick hunt runs by default), asks for a "full hunt" (or "full sweep", its old name), "where else does this happen", "does it work everywhere", "check the whole scope" or "what should we test", or wants a coverage plan for a feature or a new product; when planning a new app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release (not cosmetic changes); and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
+description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Checks unhappy paths first (edit, cancel, undo, close, remove, change your mind). Also tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick hunt runs by default), asks for a "full hunt" (or "full sweep", its old name), "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test" or "unhappy paths", or wants a coverage plan for a feature or a new product; when planning a new app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release (not cosmetic changes); and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
 ---
 
 # Kinfind
@@ -24,6 +24,24 @@ People often run several sessions at once, so a question or an offer read on its
 Offer the useful next step when there is one. Make an answer shorter only when that helps the user decide faster.
 
 **An offer goes in the question pop-up too, marked as an offer:** heading "Offer", and the question starts "OFFER (an extra, you can skip it):", so an optional extra never looks like a decision. The question says in one line where the context is (which session, where in it). The full context goes with each answer as its hidden detail (in Claude Code, the option's `preview`), so it can be opened without leaving the pop-up. Some pop-ups don't show hidden detail, so never tell the person to look for it.
+
+## Unhappy paths first
+
+Prompts and plans describe the happy path. People later need to change their mind, and that part is what gets forgotten. For everything a feature lets someone create, open, start, choose, turn on or send, ask these before the happy path:
+- **edit it later:** change what was made or chosen, and see the change everywhere it shows
+- **cancel halfway:** stop while it's being filled in, sent, loaded or run, with nothing half-done left behind
+- **undo it:** take back the last action, exactly
+- **close or dismiss it:** every window, tab, panel, message and alert it opens closes in the usual ways, and can be brought back
+- **remove it:** delete or turn it off, with whatever depends on it handled and explained
+- **change the decision:** switch an option, plan or setting back, including choices made during setup
+- **when it goes wrong:** refused, offline, interrupted, timed out, or done twice
+
+Where it applies:
+- **Planning** (a new app or feature, and every change check): list each unhappy path the plan doesn't answer as a gap, and ask the user about it before building. Never leave one out silently.
+- **"What should we test" and coverage plans:** unhappy paths first, then the happy path.
+- **Bug hunts:** ring 1 starts with the bug's own unhappy paths (`hunt.md`).
+
+The rules that test them already exist: `find undo`, `find delete`, `find cancel`, `find close`.
 
 ## Scripts
 
@@ -57,7 +75,7 @@ Most platform limits turn up in the middle of building, after a change, not at t
 - support for a new OS version or device brand
 - a release (signing, store rules, updates)
 
-Not for cosmetic changes (texts, colours, layout). Once per change, not once per message.
+Not for cosmetic changes (texts, colours, layout). Once per change, not once per message. Planning any new app or feature also gets its unhappy paths (above), even when no platform limit applies.
 
 **How:** run `tips <platform>` (such as `tips android`). It prints the platform's whole tips file, this skill's and the person's own, from wherever their folder is, so no limit is missed because the plan uses other words. Also run `tips outside-services` when the change talks to a service you don't own. If a platform's tips grow past about 15,000 characters, look up by topic instead (`find <platform>` lists the topics). Never load `hunt.md` or the trees for a change check.
 
@@ -66,7 +84,8 @@ Also run `prefs` (the person's own preferences: use one only when its reason fit
 **Answer** as fully as the change needs, the most important first, in plain words:
 - what won't work as planned, and the way around it
 - what to ask the user for: permissions, phone settings, accounts
-- what to test once it's built
+- the unhappy paths the plan doesn't answer yet (edit later, cancel, undo, close, remove, change the decision, when it goes wrong), as questions for the user
+- what to test once it's built, unhappy paths first
 - for a new app or feature, also: prove the riskiest part on a real device before building screens; plan the diagnostics on day one (one report must explain an unexpected failure without the device); ask for every per-person fact it relies on (working days, hours, time zone, account type) instead of assuming it
 
 If nothing matches, say in one line that the skill knows no limit here. Anything from your own knowledge is marked "(lead)".
