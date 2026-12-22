@@ -13,6 +13,16 @@ Test and report only. Never change the product's code.
 
 This file is the core. Read the other files only when their line below says so.
 
+## Questions and offers
+
+People often run several sessions at once, so a question or an offer read on its own must make sense. Every question (pop-up or chat) and every offer of a next step says:
+- **where it came from:** this session's work, an earlier session, research, a log; when; and whether it's general or about one product
+- **exactly what it's about:** name the items, never "the 6 tips" or "the open points"
+- **where it would run:** project or folder, product, which copy (local, test, live), branch or device
+- **what each answer leads to**
+
+Offer the useful next step when there is one. Make an answer shorter only when that helps the user decide faster.
+
 ## Scripts
 
 `S` is `scripts/sweep.py` in this skill's own folder, run with `python -X utf8 $S …`; `D` is the product's sweeps folder; `-` (no folder yet) works only with `improve`. Never read a whole tree, map or test suite: look things up. `find <words>` gives the rules and platform tips that match.
@@ -56,8 +66,6 @@ Also run `prefs` (the person's own preferences: use one only when its reason fit
 - what to ask the user for: permissions, phone settings, accounts
 - what to test once it's built
 - for a new app or feature, also: prove the riskiest part on a real device before building screens; plan the diagnostics on day one (one report must explain an unexpected failure without the device); ask for every per-person fact it relies on (working days, hours, time zone, account type) instead of assuming it
-
-Don't end with an offer or a question about more detail.
 
 If nothing matches, say in one line that the skill knows no limit here. Anything from your own knowledge is marked "(lead)".
 
