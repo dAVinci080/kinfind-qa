@@ -23,6 +23,8 @@ People often run several sessions at once, so a question or an offer read on its
 
 Offer the useful next step when there is one. Make an answer shorter only when that helps the user decide faster.
 
+**An offer goes in the question pop-up too, marked as an offer:** heading "Offer", and the question starts "OFFER (an extra, you can skip it):", so an optional extra never looks like a decision. The question says in one line where the context is (which session, where in it). The full context goes with each answer as its hidden detail (in Claude Code, the option's `preview`), so it can be opened without leaving the pop-up. Some pop-ups don't show hidden detail, so never tell the person to look for it.
+
 ## Scripts
 
 `S` is `scripts/sweep.py` in this skill's own folder, run with `python -X utf8 $S …`; `D` is the product's sweeps folder; `-` (no folder yet) works only with `improve`. Never read a whole tree, map or test suite: look things up. `find <words>` gives the rules and platform tips that match.

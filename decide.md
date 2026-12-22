@@ -6,7 +6,7 @@ Read when a possible bug needs the user's decision, when `pending` shows somethi
 |---|---|
 | `decide D '<json>'` · `pending D end` | save a question for the user or its answer · what still waits (`end`, `due`, `all`) |
 
-Every possible bug needs the user's decision before it's recorded. Use the question pop-up (`AskUserQuestion`) exactly where you would otherwise write "Should I add this to the checks?" in the chat, so the user clicks instead of typing. Everything else (advice, trade-offs, next steps) stays in the normal message. Save each question first with `decide`, so nothing depends on the conversation surviving.
+Every possible bug needs the user's decision before it's recorded. Use the question pop-up (`AskUserQuestion`) exactly where you would otherwise write "Should I add this to the checks?" in the chat, so the user clicks instead of typing. Offers of a next step go in the pop-up too, marked as offers (see "Questions and offers" in SKILL.md). Advice and trade-offs stay in the normal message. Save each question first with `decide`, so nothing depends on the conversation surviving.
 
 **The answers fit the case.** They are not a fixed list. The pop-up holds up to 4, and the user can always type their own.
 
