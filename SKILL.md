@@ -1,6 +1,6 @@
 ---
 name: kinfind-qa
-description: Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family. Turns one bug into a check of every related bug. Finds the original mistake, hunts for it everywhere, widens the broken rule, and walks every part of the product, so related bugs turn up without anyone pointing at them. Use when the user points to, shares or confirms a bug (the quick sweep runs by default), asks for a "full sweep", asks "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test", or wants a coverage plan for a feature or a new product. Also use when a testing mistake is found, to record it and improve. Works for any software, with extra branches for social platforms and creator studios.
+description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule, and walks every part of the product, so related bugs turn up without anyone pointing at them. Use when the user points to, shares or confirms a bug (the quick sweep runs by default), asks for a "full sweep", asks "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test", or wants a coverage plan for a feature or a new product. Also use when a testing mistake is found, to record it and improve. Works for any software, with extra branches for social platforms and creator studios.
 ---
 
 # Kinfind

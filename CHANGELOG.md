@@ -2,6 +2,10 @@
 
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
+## 2026-12-22
+- The skill's description says the slogan once and goes straight to what it does and when to use it, so Claude picks it up as reliably as before the rename.
+- The repository check reads the SKILL.md header the way a YAML reader does, so a stray ': ' or ' #' in the description fails the check instead of breaking the skill.
+
 ## 2026-12-19
 - Renamed to Kinfind - a QA skill for Claude Code (it was qa-sweep): "Find one bug. Catch its whole family." The plugin and repository name is `kinfind-qa`, so install it as `kinfind-qa@kinfind-qa`. Everything the skill learned for you stays: a `~/.claude/qa-sweep` folder keeps being read until a `~/.claude/kinfind-qa` exists, and the old `QA_SWEEP_` settings still work next to the new `KINFIND_` ones.
 - Learned from @dAVinci080: 4 lessons, 1 mistake, 5 rules, 5 tips.
