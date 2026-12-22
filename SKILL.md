@@ -20,10 +20,11 @@ People often run several sessions at once, so a question or an offer read on its
 - **exactly what it's about:** name the items, never "the 6 tips" or "the open points"
 - **where it would run:** project or folder, product, which copy (local, test, live), branch or device
 - **what each answer leads to**
+- **why it's being asked or offered, what the person gets if they choose it, and what they miss if they don't**
 
 Offer the useful next step when there is one. Make an answer shorter only when that helps the user decide faster.
 
-**An offer goes in the question pop-up too, marked as an offer:** heading "Offer", and the question starts "OFFER (an extra, you can skip it):", so an optional extra never looks like a decision. The question says in one line where the context is (which session, where in it). The full context goes with each answer as its hidden detail (in Claude Code, the option's `preview`), so it can be opened without leaving the pop-up. Some pop-ups don't show hidden detail, so never tell the person to look for it.
+**An offer goes in the question pop-up too, marked as an offer:** heading "Offer", and the question starts "OFFER (an extra, you can skip it):", so an optional extra never looks like a decision. The question says in one line where the context is (which session, where in it). The full context goes with each answer as its hidden detail (in Claude Code, the option's `preview`), starting with why, then what they get (for the yes answer) or what they miss (for the others), so it can be opened without leaving the pop-up. Some pop-ups don't show hidden detail, so never tell the person to look for it.
 
 ## Unhappy paths first
 
