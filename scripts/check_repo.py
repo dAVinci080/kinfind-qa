@@ -52,9 +52,8 @@ def formats():
                 bad(f"{rel}:{n}", "a rule sits under '## Thing > Action'")
     for path in glob.glob(os.path.join(ROOT, "tips", "*.md")):
         rel = os.path.relpath(path, ROOT).replace("\\", "/")
-        lines = text(rel).splitlines()
-        if not lines or not lines[0].startswith("# "):
-            bad(rel, "starts with '# Platform'")
+        for where, problem in tips_problems(text(rel)):
+            bad(f"{rel}{where}", problem)
     for rel in (".claude-plugin/plugin.json", ".claude-plugin/marketplace.json"):
         try:
             data = json.loads(text(rel))
@@ -62,6 +61,29 @@ def formats():
                 bad(rel, "no version: every commit is a release")
         except ValueError as e:
             bad(rel, f"not valid JSON ({e})")
+
+
+def tips_problems(txt):
+    """-> [(':line', problem)] for a tips file: '# Platform', a short note, then '## Topic' headings, each holding
+    tips of one line that starts with '- ' (sharing reads only those lines)."""
+    lines, out, topic, items = txt.splitlines(), [], None, 0
+    if not lines or not lines[0].startswith("# "):
+        return [("", "starts with '# Platform'")]
+    started = False
+    for n, line in enumerate(lines, 1):
+        if line.startswith("## "):
+            if topic and not items:
+                out.append((f":{topic[0]}", f"topic '{topic[1]}' holds no tips"))
+            topic, items, started = (n, line[3:].strip()), 0, True
+        elif line.startswith("- "):
+            items, started = items + 1, True
+        elif line.startswith("#") and n > 1:
+            out.append((f":{n}", "only '## Topic' headings below the title"))
+        elif started and line.strip():
+            out.append((f":{n}", "each tip is one line starting with '- '; no second line"))
+    if topic and not items:
+        out.append((f":{topic[0]}", f"topic '{topic[1]}' holds no tips"))
+    return out
 
 
 def header_problems(txt):
@@ -98,6 +120,8 @@ def header_problems(txt):
     for key in ("name", "description"):
         if not found.get(key):
             out.append(f"{key} is missing or empty")
+    if len(found.get("description", "")) > 1024:
+        out.append(f"description has {len(found['description'])} characters; Claude Code reads at most 1,024")
     return out
 
 
@@ -197,7 +221,7 @@ def changelog(base):
         return
     r = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", base, "HEAD"], capture_output=True, text=True)
     changed = set(r.stdout.split())
-    content = {f for f in changed if f in ("lessons.md", "mistakes.md", "words.md", "SKILL.md") or f.startswith(("tree/", "packs/", "tips/", "scripts/"))}
+    content = {f for f in changed if f in ("lessons.md", "mistakes.md", "words.md") + share.METHOD_FILES or f.startswith(("tree/", "packs/", "tips/", "scripts/"))}
     if content and "CHANGELOG.md" not in changed:
         bad("CHANGELOG.md", "add a line under today's date saying what changed")
 
@@ -245,6 +269,10 @@ def self_test():
 
     sweep("find", "photo", "format")
     sweep("show", "forms")
+    # platform tips: find looks up only the named platform and shows each tip under its topic; the platform alone lists topics
+    sweep("find", "android", "alarm", "doze", want="android › Running on time while the phone sleeps all night: **Limit:**", never="windows ›")
+    sweep("find", "android", want="android: Running on time")
+    sweep("find", "outside", "services", "refused", want="outside-services › ")
     sweep("mine", want="SHARING, first use")
     sweep("mine", want="What you get:")  # the first-use ask carries the pitch
     sweep("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"Check Acme twice","scope":"general"}', ok=False, want="private")
@@ -259,6 +287,27 @@ def self_test():
     sweep("share", "credit", "github")
     sweep("contribute", "preview", want="Learned from @<your GitHub login>")
     sweep("contribute", "send", ok=False, want="offline")
+
+    # a limit found while building: saved as one tip under its topic, found again by `find`, shared under its topic
+    limit = '"change":"**Limit:** test os drops a waiting job after a night idle. **Way around:** wake it with the clock alarm. (lead)"'
+    sweep("improve", "-", '{"wrong":"the job never ran","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
+          want="tips/testos.md › Waking up")
+    sweep("improve", "-", '{"wrong":"again","found_by":"user","why":"platform limit",' + limit + ',"scope":"general","platform":"testos","topic":"Waking up"}',
+          ok=False, want="already says this")
+    sweep("improve", "-", '{"wrong":"w","found_by":"user","why":"y","change":"**Limit:** Acme hides it.","scope":"general","platform":"testos"}',
+          ok=False, want="private")  # no product folder: every recorded private word still blocks
+    sweep("improve", prod, '{"wrong":"w","found_by":"user","why":"y","change":"a\\nb","scope":"general","platform":"testos"}', ok=False, want="one line")
+    sweep("tips", "testos", want="(yours)")  # a change check gets the person's own tips, from wherever their folder is
+    sweep("tips", "outside-services", want="===== outside-services")
+    sweep("prefs")  # prints the person's preferences, or says there are none yet
+    sweep("new", "-", "x", ok=False, want="needs the product's sweeps folder")
+    if os.path.exists(os.path.join(ROOT, "-")):
+        bad("self-test", "a command given '-' made a folder called '-' in the skill")
+    mine_tips = open(os.path.join(home, "tips", "testos.md"), encoding="utf-8").read()
+    if "## Waking up\n- **Limit:** test os drops" not in mine_tips or tips_problems(mine_tips):
+        bad("self-test", f"improve with a platform should write one tip under its topic: {mine_tips[:300]}")
+    sweep("find", "testos", "night", "idle", want="testos (yours) › Waking up: **Limit:**")
+    sweep("contribute", "preview", want="tips/testos.md › Waking up")
 
     # "me too": an item the skill has already goes as a confirmation, with the skill's own text
     skill_lesson = next(line for line in text("lessons.md").splitlines() if line.startswith("- "))
@@ -288,6 +337,15 @@ def self_test():
     tip = "- When a check depends on a timer, wait the whole time once before calling it broken. (lead)"
     with open(os.path.join(copy, "tips", "windows.md"), "a", encoding="utf-8") as fh:
         fh.write(tip + "\n")
+    # a shared tip lands under its topic heading (made when missing); one without a topic goes at the end, as before
+    share.apply(copy, [{"kind": "tip", "area": "android", "topic": "Screens", "text": "Shared tip one. (lead)"},
+                       {"kind": "tip", "area": "android", "topic": "New topic", "text": "Shared tip two. (lead)"},
+                       {"kind": "tip", "area": "newos", "text": "Shared tip three. (lead)"}], None)
+    got = share.skill_text("tips/android.md", copy)
+    screens = got.split("## Screens\n", 1)[-1].split("\n## ", 1)[0]
+    if "- Shared tip one. (lead)" not in screens or "## New topic\n- Shared tip two. (lead)" not in got or tips_problems(got) \
+            or not share.skill_text("tips/newos.md", copy).rstrip().endswith("- Shared tip three. (lead)"):
+        bad("self-test", "a shared tip should land under its topic heading in the skill's tips file")
     rule = next(m.group(1) for m in re.finditer(r"^- \*\*(.+?)\*\*", text("tree/forms.md"), re.M))
     for key in (share.item_key(tip), share.item_key(tip), share.item_key(rule)):
         sweep("contribute", "confirm", key, root=copy, want="confirm")
@@ -323,6 +381,14 @@ def unit_test():
     if share.item_key("- **Every format works.** a; b") != share.item_key("Every format works") or \
             share.item_key("- A tip. (lead)") != share.item_key("A tip."):
         bad("unit-test", "item_key must not change with variations or the (lead) label")
+    a, b = "- **Limit:** one thing. **Way around:** x.", "- **Limit:** another thing. **Way around:** x. (lead)"
+    if share.item_key(a) == share.item_key(b) or share.item_key(b) != share.item_key(b.replace(" (lead)", "")):
+        bad("unit-test", "item_key must tell apart tips that start with the same bold label, and ignore (lead)")
+    if tips_problems("# P\n\nAbout.\n\n## T\n- **Limit:** a.\n  **Way around:** b.\n") == [] or tips_problems("# P\n\n## T\n## U\n- a\n") == [] or \
+            tips_problems("# P\n\nAbout.\n\n## T\n- a\n\n## U\n- b\n"):
+        bad("unit-test", "tips_problems must refuse a tip on two lines and an empty topic, and pass topics with one-line tips")
+    if header_problems("---\nname: x\ndescription: " + "a" * 1025 + "\n---\n") == []:
+        bad("unit-test", "header_problems must refuse a description over 1,024 characters")
     if header_problems("---\nname: x\ndescription: Kinfind: find one bug\n---\n") == [] or \
             header_problems("---\nname: x\ndescription: Find bugs #1\n---\n") == [] or \
             header_problems("---\nname: x\ndescription: Kinfind - find one bug, catch its whole family.\n---\n"):

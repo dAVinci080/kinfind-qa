@@ -9,7 +9,8 @@ working, see personal_home()):
   sharing.json   the user's choice (share / local), credit (github / anonymous), when they were last asked,
                  the weekly update check, and which changelog lines they have already been told about
   shared.jsonl   what was sent, merged or kept private, so nothing is offered or announced twice
-  tips/*.md      platform-only tips (android.md, windows.md ...), like the skill's own tips/
+  tips/*.md      what a platform won't allow, the way around it, and platform-only tips (android.md, windows.md ...),
+                 one line each under a '## Topic' heading, like the skill's own tips/ (written by `improve` with a platform)
   learned.jsonl  what went wrong behind each general lesson (written by `improve`), sent as its evidence
   products.txt   product folders seen by `improve`, whose private-words.txt protect every lesson
   outbox/        the last preview, exactly as it would be sent, and every bundle sent (sent-*.json)
@@ -59,6 +60,9 @@ NAMES = {"lesson": ("lesson", "lessons"), "mistake": ("kind of mistake", "kinds 
          "rule": ("rule", "rules"), "tip": ("tip", "tips"), "confirmation": ("confirmation", "confirmations")}
 ITEM_FILES = ("lessons.md", "mistakes.md", "words.md")
 ITEM_DIRS = ("tree", "packs", "tips")
+METHOD_FILES = ("SKILL.md", "sweep.md", "decide.md", "learn.md", "share.md")  # the skill's own instructions: what they say is known too
+TIPS_ABOUT = ("What {platform} won't allow, the way around it, and testing tips. Read when planning, building or testing on it; "
+              "look up what you need with `find {name} <words>`. One line each, under its topic.")
 PITCH = ("What goes: general lessons, kinds of mistake, similar words, test rules, platform tips and coverage gaps; never anything about your products. "
          "Why: a bug you learned to catch then gets caught on everyone's products. "
          "What you get: once merged it's in every copy (your other machines and your team's too), updates bring back what other testers shared, "
@@ -118,8 +122,11 @@ def append_jsonl(name, rows):
 
 
 def remember(folder, record):
-    """Called by `improve` for every general lesson: keep what went wrong (the evidence) and where private words live."""
+    """Called by `improve` for every general lesson or tip: keep what went wrong (the evidence) and where private words live.
+    folder is "-" when there is no product folder yet."""
     append_jsonl("learned.jsonl", [{"text": record["change"].strip(), "wrong": record.get("wrong", ""), "why": record.get("why", "")}])
+    if folder == "-":
+        return
     folder = os.path.abspath(folder)
     path = os.path.join(HOME, "products.txt")
     known = open(path, encoding="utf-8").read().split("\n") if os.path.exists(path) else []
@@ -144,10 +151,32 @@ def core(text):
 
 
 def item_head(line):
-    """The part of an item line that names it: the bold rule or mistake name, else the whole line."""
+    """The part of an item line that names it: the bold rule or mistake name, else the whole line.
+    A bold label such as "**Limit:**" names nothing, so a line that starts with one counts whole."""
     line = re.sub(r"^\s*-\s+", "", line.strip())
     m = re.match(r"\|?\s*\*\*(.+?)\*\*", line)
-    return m.group(1) if m else line
+    return m.group(1) if m and not m.group(1).rstrip().endswith(":") else line
+
+
+def tips_header(name):
+    platform = name.replace("-", " ").capitalize()
+    return f"# {platform}\n\n" + TIPS_ABOUT.format(platform=platform, name=name) + "\n"
+
+
+def add_tip(old, name, text, topic=""):
+    """The text of tips/<name>.md with one more tip. With a topic it goes last under '## <topic>' (made at the end if
+    missing); without one it goes at the end of the file, as before topics existed."""
+    lines = (old or tips_header(name)).rstrip("\n").split("\n")
+    line = f"- {text.strip()}"
+    if not topic:
+        return "\n".join(lines + [line]) + "\n"
+    head = next((n for n, l in enumerate(lines) if l.strip().lower() == f"## {topic.strip()}".lower()), None)
+    if head is None:
+        return "\n".join(lines + ["", f"## {topic.strip()}", line]) + "\n"
+    end = next((n for n in range(head + 1, len(lines)) if lines[n].startswith("#")), len(lines))
+    while end > head + 1 and not lines[end - 1].strip():
+        end -= 1
+    return "\n".join(lines[:end] + [line] + lines[end:]) + "\n"
 
 
 def item_key(line):
@@ -260,11 +289,13 @@ def candidates():
         for group, rule, body in parse_rules(path):
             add("rule", f"- **{rule}.** {' '.join(body)}".rstrip(), area=area, title=title or area, group=group)
     for path in sorted(__import__("glob").glob(os.path.join(HOME, "tips", "*.md"))):
-        platform = os.path.splitext(os.path.basename(path))[0]
+        platform, topic = os.path.splitext(os.path.basename(path))[0], ""
         with open(path, encoding="utf-8") as fh:
             for line in fh:
-                if line.startswith("- "):
-                    add("tip", line[2:], area=platform)
+                if line.startswith("## "):
+                    topic = line[3:].strip()
+                elif line.startswith("- "):
+                    add("tip", line[2:], area=platform, **({"topic": topic} if topic else {}))
     latest = {}
     for g in read_jsonl("gaps.jsonl"):
         latest[g["what"].lower()] = {**latest.get(g["what"].lower(), {}), **g}
@@ -299,7 +330,7 @@ def is_item_file(rel):
 def already_known(items):
     """Lines the skill already has, this copy plus the main repo when online: core(line) -> (file, line)."""
     texts = []
-    for rel in ITEM_FILES + ("SKILL.md",):
+    for rel in ITEM_FILES + METHOD_FILES:
         texts.append((rel, skill_text(rel)))
         if any(KINDS[i["kind"]] == rel for i in items):
             texts.append((rel, fetch(rel) or ""))
@@ -472,9 +503,9 @@ def offer(text):
     save_settings(s)
     if not s.get("choice"):
         return ("SHARE-OFFER: this lesson could help every tester. Sharing isn't chosen yet: at the next natural stop (never during a test), "
-                "ask the first-use question (SKILL.md, Sharing what it learned), naming this lesson as the example.")
+                "ask the first-use question (share.md), naming this lesson as the example.")
     return ("SHARE-OFFER: this lesson could help every tester. At the next natural stop (never during a test), ask with the pop-up, with the "
-            "pitch from SKILL.md, whether to include it in this week's share, then run `share asked`. Answers: \"Show me and send\" -> contribute preview | "
+            "pitch from share.md, whether to include it in this week's share, then run `share asked`. Answers: \"Show me and send\" -> contribute preview | "
             "\"Later\" -> share later | \"Stop asking\" -> share off")
 
 
@@ -659,6 +690,10 @@ CREDIT = {"github": "the changelog names your GitHub login (\"Learned from @you\
 
 # ---------- preview and send ----------
 
+def tip_place(item):
+    return f"tips/{item.get('area')}.md" + (f" › {item['topic']}" if item.get("topic") else "")
+
+
 def outbox():
     return os.path.join(HOME, "outbox", "next.json")
 
@@ -688,7 +723,7 @@ def preview(args):
         json.dump(bundle, fh, ensure_ascii=False, indent=1)
     print(f"To: {upstream()}   (saved as {outbox()})\n")
     for i in items:
-        print(f"[{i['id']}] {i['kind']}" + {"rule": f" -> tree/{i.get('area')}.md › {i.get('group')}", "tip": f" -> tips/{i.get('area')}.md"}.get(i["kind"], ""))
+        print(f"[{i['id']}] {i['kind']}" + {"rule": f" -> tree/{i.get('area')}.md › {i.get('group')}", "tip": f" -> {tip_place(i)}"}.get(i["kind"], ""))
         print(f"    {i['text']}")
         if i["evidence"]:
             print(f"    what happened: {i['evidence']}")
@@ -821,7 +856,7 @@ def apply(work, items, who, confirms=()):
         elif i["kind"] == "rule":
             edit(f"tree/{i['area']}.md", add_rule(i))
         elif i["kind"] == "tip":
-            edit(f"tips/{i['area']}.md", lambda old, i=i: (old or f"# {i['area'].capitalize()}\n\nRead only when testing on this platform.\n").rstrip("\n") + f"\n- {i['text']}\n")
+            edit(f"tips/{i['area']}.md", lambda old, i=i: add_tip(old, i["area"], i["text"], i.get("topic", "")))
     if confirms:
         record_confirmations(work, [c["key"] for c in confirms])
     entry = changelog_entry(items, confirms, who)
@@ -843,7 +878,7 @@ def apply(work, items, who, confirms=()):
 def body_of(items, confirms=(), credit=None):
     out = []
     for i in items:
-        where = {"rule": f"tree/{i.get('area')}.md › {i.get('group')}", "tip": f"tips/{i.get('area')}.md"}.get(i["kind"], KINDS[i["kind"]])
+        where = {"rule": f"tree/{i.get('area')}.md › {i.get('group')}", "tip": tip_place(i)}.get(i["kind"], KINDS[i["kind"]])
         out.append(f"### {i['kind']} → `{where}`\n{i['text']}\n\n**What happened:** {i['evidence'] or '-'}\n")
     if confirms:
         out.append("### Confirms (already in the skill, found again on its own)\n"

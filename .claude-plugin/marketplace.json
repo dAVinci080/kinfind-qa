@@ -9,7 +9,7 @@
     {
       "name": "kinfind-qa",
       "source": "./",
-      "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family. Learns from its own testing mistakes, and can share what it learned back here."
+      "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family: find the original mistake, hunt for it everywhere, widen the broken rule, and walk every part of the product. Also checks plans and changes against what the platform won't allow, so builders know the way around before it bites. Learns from its own testing mistakes and the limits it meets."
     }
   ]
 }

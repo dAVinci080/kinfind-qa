@@ -34,3 +34,6 @@ One group per line. `find` treats words in a group as the same when the exact wo
 - undo, revert, restore
 - simultaneous, same time, concurrent, conflict
 - secret, token, private, leak
+- overnight, all night, idle, asleep, sleep, doze, standby
+- scheduled, timer, alarm, background, job
+- battery, power saving, battery saver, optimisation, optimization

@@ -10,7 +10,7 @@ Most contributions arrive by themselves: the skill offers its users' general les
 | A kind of original mistake | `mistakes.md` | One table row: name, what it sounds like, how to hunt for its relatives |
 | Words that mean the same | `words.md` | `- word, word, word` |
 | A rule or variation | `tree/<area>.md` or `packs/<type>.md` | `- **Rule that must always be true.** *common variation; variation` under `## Thing > Action` |
-| A tip true only on one platform or tool | `tips/<platform>.md` | `- One sentence.` |
+| A platform limit and the way around it, or a tip true only on one platform or tool | `tips/<platform>.md` | One line under its `## Topic`: `- **Limit:** … **Way around:** … Proven: <OS/device>.` (or `(lead)` when it comes from research), or `- One sentence.` |
 | Something the skill doesn't cover | an issue | One line: what kind of product or problem, and what was missing |
 
 ## The bar

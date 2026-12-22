@@ -1,6 +1,6 @@
 {
   "name": "kinfind-qa",
-  "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family: find the original mistake, hunt for it everywhere, widen the broken rule, and walk every part of the product. Learns from its own testing mistakes.",
+  "description": "Kinfind - a QA skill for Claude Code. Find one bug, catch its whole family: find the original mistake, hunt for it everywhere, widen the broken rule, and walk every part of the product. Also checks plans and changes against what the platform won't allow, so builders know the way around before it bites. Learns from its own testing mistakes and the limits it meets.",
   "author": { "name": "dAVinci080", "url": "https://github.com/dAVinci080" },
   "homepage": "https://github.com/dAVinci080/kinfind-qa",
   "repository": "https://github.com/dAVinci080/kinfind-qa",
