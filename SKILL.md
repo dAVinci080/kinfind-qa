@@ -1,6 +1,6 @@
 ---
 name: kinfind-qa
-description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Checks unhappy paths first (edit, cancel, undo, close, remove, change your mind). Also tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick hunt runs by default), asks for a "full hunt" (or "full sweep", its old name), "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test" or "unhappy paths", or wants a coverage plan for a feature or a new product; when planning a new app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release (not cosmetic changes); and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
+description: Kinfind - find one bug, catch its whole family. Finds the original mistake, hunts for it everywhere, widens the broken rule and walks the whole product, so related bugs turn up unasked. Checks unhappy paths first (edit, cancel, undo, close, remove, change your mind) and tells builders what the platform won't allow and the way around it. Use when the user points to, shares or confirms a bug (the quick hunt runs by default), asks for a "full hunt" (or "full sweep"), "where else does this happen", "does it work everywhere", "check the whole scope", "what should we test" or "unhappy paths", or wants a coverage plan; before planning or building any app or feature, or a change to background or scheduled work, alerts, permissions, stored secrets, an outside service, a new OS version or device, or a release; and to record a testing mistake or platform limit when one is hit. Works for any software, with extra branches for social platforms and creator studios.
 ---
 
 # Kinfind
@@ -37,7 +37,7 @@ Prompts and plans describe the happy path. People later need to change their min
 - **when it goes wrong:** refused, offline, interrupted, timed out, or done twice
 
 Where it applies:
-- **Planning** (a new app or feature, and every change check): list each unhappy path the plan doesn't answer as a gap, and ask the user about it before building. Never leave one out silently.
+- **Planning and building** (any app or feature, and every change check): before writing code, list each unhappy path the plan doesn't answer as a gap and ask the user about it. Never leave one out silently.
 - **"What should we test" and coverage plans:** unhappy paths first, then the happy path.
 - **Bug hunts:** ring 1 starts with the bug's own unhappy paths (`hunt.md`).
 
@@ -66,7 +66,7 @@ Before testing, once per session: read `mistakes.md`, `lessons.md` and the outpu
 
 Most platform limits turn up in the middle of building, after a change, not at the start. So check every change that touches one, and keep each check small.
 
-**When:** planning a new app or feature, or a change that adds or alters:
+**When:** planning or building a new app or feature, or a change that adds or alters:
 - background or scheduled work
 - alerts or notifications
 - permissions
@@ -75,7 +75,7 @@ Most platform limits turn up in the middle of building, after a change, not at t
 - support for a new OS version or device brand
 - a release (signing, store rules, updates)
 
-Not for cosmetic changes (texts, colours, layout). Once per change, not once per message. Planning any new app or feature also gets its unhappy paths (above), even when no platform limit applies.
+Not for cosmetic changes (texts, colours, layout). Once per change, not once per message. Planning or building any app or feature also gets its unhappy paths (above), even when no platform limit applies.
 
 **How:** run `tips <platform>` (such as `tips android`). It prints the platform's whole tips file, this skill's and the person's own, from wherever their folder is, so no limit is missed because the plan uses other words. Also run `tips outside-services` when the change talks to a service you don't own. If a platform's tips grow past about 15,000 characters, look up by topic instead (`find <platform>` lists the topics). Never load `hunt.md` or the trees for a change check.
 
