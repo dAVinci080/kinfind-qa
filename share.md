@@ -23,7 +23,7 @@ Everyone's copy gets better when general lessons come back to the main skill. Sh
 
 Record these above all:
 - the user corrects a finding, a cause or a priority
-- a bug turns up that an earlier sweep should have found (**why** = which step missed it)
+- a bug turns up that an earlier hunt should have found (**why** = which step missed it)
 - a finding turns out wrong, dormant or not worth reporting
 
-Run `review` at the start of a full sweep. When one reason appears three times, change the method, not just the entry. What one product teaches in general terms reaches this person's other products through the personal folder; private details never leave the product's folder (`private-words.txt` there blocks them).
+Run `review` at the start of a full hunt. When one reason appears three times, change the method, not just the entry. What one product teaches in general terms reaches this person's other products through the personal folder; private details never leave the product's folder (`private-words.txt` there blocks them).

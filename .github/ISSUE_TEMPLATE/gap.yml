@@ -6,6 +6,6 @@ body:
     id: gap
     attributes:
       label: What was missing
-      description: The kind of product or problem, and what the sweep couldn't do. No product names.
+      description: The kind of product or problem, and what the hunt couldn't do. No product names.
     validations:
       required: true

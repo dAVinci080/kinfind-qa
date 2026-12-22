@@ -543,7 +543,7 @@ def finish(args):
 
 def log(args):
     """args[1] is one object or a list: rule, place, variation, state, shelf (users, minor, dormant), and optionally condition, env, build, note, evidence.
-    In a sweep also plan (its id) and check (number in the plan): refused until that plan is READY."""
+    In a hunt also plan (its id) and check (number in the plan): refused until that plan is READY."""
     rows = json.loads(args[1]) if args[1].lstrip()[:1] in "[{" else json.load(open(args[1], encoding="utf-8"))
     rows = rows if isinstance(rows, list) else [rows]
     for r in rows:
@@ -711,15 +711,15 @@ COMMANDS = {"decide": (decide, 2), "pending": (pending, 1), "new": (new_plan, 2)
             "gap": (gap, 1), "gaps": (gaps, 0), "mine": (mine, 0), "tips": (tips_cmd, 0), "prefs": (prefs, 0),
             "share": (lambda a: __import__("share").share(a), 0), "contribute": (lambda a: __import__("share").contribute(a), 0)}
 
-# commands whose first argument is the product's sweeps folder; `-` (no folder yet) is only for `improve`
+# commands whose first argument is the product's hunts folder; `-` (no folder yet) is only for `improve`
 NEEDS_FOLDER = {"decide", "pending", "new", "ready", "finish", "places", "map", "words", "checks", "log", "grid", "recent", "review"}
 
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS or len(sys.argv) - 2 < COMMANDS[sys.argv[1]][1]:
-        sys.exit("Usage: sweep.py " + " | ".join(COMMANDS) + "   (see SKILL.md, sweep.md, decide.md, learn.md, share.md)")
+        sys.exit("Usage: hunt.py " + " | ".join(COMMANDS) + "   (see SKILL.md, hunt.md, decide.md, learn.md, share.md)")
     if sys.argv[1] in NEEDS_FOLDER and sys.argv[2] == "-":
-        sys.exit(f"`{sys.argv[1]}` needs the product's sweeps folder. Make one first (sweep.md, Starting on a new product); "
+        sys.exit(f"`{sys.argv[1]}` needs the product's hunts folder. Make one first (hunt.md, Starting on a new product); "
                  "only `improve` works without one.")
     COMMANDS[sys.argv[1]][0](sys.argv[2:])

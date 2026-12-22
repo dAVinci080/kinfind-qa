@@ -60,7 +60,7 @@ NAMES = {"lesson": ("lesson", "lessons"), "mistake": ("kind of mistake", "kinds 
          "rule": ("rule", "rules"), "tip": ("tip", "tips"), "confirmation": ("confirmation", "confirmations")}
 ITEM_FILES = ("lessons.md", "mistakes.md", "words.md")
 ITEM_DIRS = ("tree", "packs", "tips")
-METHOD_FILES = ("SKILL.md", "sweep.md", "decide.md", "learn.md", "share.md")  # the skill's own instructions: what they say is known too
+METHOD_FILES = ("SKILL.md", "hunt.md", "decide.md", "learn.md", "share.md")  # the skill's own instructions: what they say is known too
 TIPS_ABOUT = ("What {platform} won't allow, the way around it, and testing tips. Read when planning, building or testing on it; "
               "look up what you need with `find {name} <words>`. One line each, under its topic.")
 PITCH = ("What goes: general lessons, kinds of mistake, similar words, test rules, platform tips and coverage gaps; never anything about your products. "
@@ -252,7 +252,7 @@ def skill_text(rel, root=None):
 
 
 def parse_rules(path):
-    from sweep import parse  # same reader as the skill's own trees
+    from hunt import parse  # same reader as the skill's own trees
     return parse(path)
 
 
