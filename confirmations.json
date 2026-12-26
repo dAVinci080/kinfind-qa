@@ -1,4 +1,11 @@
 {
  "about": "How many testers found the same item on their own (\"me too\"), keyed by item_key() of its text in share.py. Written by `contribute confirm` and by shares; a tip loses \"(lead)\" at 2.",
- "items": {}
+ "items": {
+  "8dde63255a": {
+   "count": 1,
+   "file": "lessons.md",
+   "last": "2026-12-26",
+   "text": "Anything the user points to as looking wrong, in sketches and mock-ups too, is a bug: run the quick hunt in the same turn as the fix, not at the end."
+  }
+ }
 }
