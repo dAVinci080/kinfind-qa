@@ -29,6 +29,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+import glob
 import webbrowser
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -381,7 +382,8 @@ def waiting(check_upstream=False, confirms=None):
     """Candidates not yet sent, not kept private, and not already in the skill.
     With a list in `confirms`, what the skill already has goes there as a "me too": the skill's own text and key only."""
     done = ledger()
-    items = [i for i in candidates() if done.get(i["id"], {}).get("state") not in DONE]
+    items = [i for i in candidates() if done.get(i["id"], {}).get("state") not in DONE
+             and not (done.get(i["id"], {}).get("state") == "submit" and done[i["id"]].get("date", "") > days_ago(SUBMIT_DAYS))]
     if not items:
         return []
     known = already_known(items) if check_upstream else already_known([])
@@ -526,7 +528,7 @@ def merged_notes():
     """What this person sent that the skill now has: one line per sent bundle, shown once."""
     done, known, groups = ledger(), None, {}
     for path, i in sent_items():
-        if i["kind"] == "gap" or done.get(i["id"], {}).get("state") != "sent":
+        if i["kind"] == "gap" or done.get(i["id"], {}).get("state") not in ("sent", "submit"):
             continue
         known = known if known is not None else already_known([])
         where = is_duplicate(i, known)
@@ -891,7 +893,9 @@ def body_of(items, confirms=(), credit=None):
 
 def send(args):
     """contribute send -> a pull request for lessons, mistakes, words, rules, tips and confirmations, an issue for gaps.
-    Credit follows `share credit` (no name until the user chooses github)."""
+    Credit follows `share credit` (no name until the user chooses github). A send either reaches GitHub whole or stops and
+    says which step failed in GitHub's own words: nothing it didn't deliver is marked sent, and the approved text stays in
+    the outbox for an identical retry. Without the GitHub CLI, a browser issue takes whole items up to the form's limit."""
     try:
         bundle = json.load(open(outbox(), encoding="utf-8"))
     except (OSError, ValueError):
@@ -913,68 +917,183 @@ def send(args):
     gaps = [i for i in bundle["items"] if i["kind"] == "gap"]
     if OFFLINE or not repo:
         sys.exit("Not sent: offline, or the main skill's repository is unknown.")
-    me, sent = gh_login(), []
+    me = gh_login()
+    if not me:
+        return send_in_browser(bundle, repo, changes, confirms, gaps, credit)
     if changes or confirms:
-        url = pull_request(repo, changes, me, confirms, credit) if me else None
+        url, problem = pull_request(repo, changes, me, confirms, credit)
         if not url:
-            url = issue_in_browser(repo, "Learned: " + changelog_entry(changes, confirms, None).split(": ", 1)[1].rstrip("."),
-                                   body_of(changes, confirms, credit) + ISSUE_NOTE)
-        sent += [{"id": i["id"], "state": "sent", "url": url} for i in changes]
-        sent += [{"id": c["id"], "state": "sent", "note": "confirmed", "url": url} for c in confirms]
+            sys.exit(f"Not sent: {problem}\nNothing was marked sent; the approved text is kept. Fix that, then run "
+                     "`contribute send` again (within a day; after that, preview again).")
+        append_jsonl("shared.jsonl", [{"id": i["id"], "state": "sent", "url": url} for i in changes]
+                     + [{"id": c["id"], "state": "sent", "note": "confirmed", "url": url} for c in confirms])
         print("Sent:", url)
+        archive(bundle, changes, confirms)
+        bundle["items"], bundle["confirms"] = gaps, []
+        finish_outbox(bundle)  # if the gaps issue fails next, a retry sends only the gaps
     if gaps:
-        title = f"Not covered yet: {gaps[0]['text'][:60]}" + (f" (+{len(gaps) - 1})" if len(gaps) > 1 else "")
-        body = "The skill had no branch for these during real testing:\n\n" + "\n".join(f"- {g['text']}" for g in gaps)
-        url = None
-        if me:
-            r = run(["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body])
-            url = r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
-        url = url or issue_in_browser(repo, title, body)
-        sent += [{"id": g["id"], "state": "sent", "url": url} for g in gaps]
+        url, problem = gh_issue(repo, *gaps_issue(gaps))
+        if not url:
+            sys.exit(f"Gaps not sent: {problem}\nThey stay waiting; run `contribute send` again to send them.")
+        append_jsonl("shared.jsonl", [{"id": g["id"], "state": "sent", "url": url} for g in gaps])
         print("Gaps sent:", url)
-    append_jsonl("shared.jsonl", sent)
-    os.replace(outbox(), outbox().replace("next.json", f"sent-{today()}-{os.getpid()}.json"))
+        archive(bundle, gaps)
+        bundle["items"] = []
+        finish_outbox(bundle)
 
 
-ISSUE_NOTE = "\n---\nSent from the issue form because the GitHub CLI wasn't signed in. The maintainer copies it into the skill."
+ISSUE_NOTE = "\n---\nSent from the issue form because the GitHub CLI isn't set up on that computer. The maintainer copies it into the skill."
+FORM_LIMIT = 6000  # characters of body a pre-filled issue link carries safely
+SUBMIT_DAYS = 14  # an item put in a browser issue is offered again after this, if it still isn't in the skill
+
+
+def archive(bundle, items, confirms=()):
+    """File what went as sent-*.json, the copy `mine` reads to say when it reached the skill."""
+    done = {**bundle, "items": list(items), "confirms": list(confirms)}
+    path = outbox().replace("next.json", f"sent-{today()}-{os.getpid()}-{len(glob.glob(outbox().replace('next.json', 'sent-*')))}.json")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(done, fh, ensure_ascii=False, indent=1)
+
+
+def finish_outbox(bundle):
+    """Keep what is left for the next send, or remove the outbox when everything went."""
+    if bundle["items"] or bundle.get("confirms"):
+        keep_outbox(bundle)
+    elif os.path.exists(outbox()):
+        os.remove(outbox())
+
+
+def keep_outbox(bundle):
+    with open(outbox(), "w", encoding="utf-8") as fh:
+        json.dump(bundle, fh, ensure_ascii=False, indent=1)
+
+
+def gaps_issue(gaps):
+    title = f"Not covered yet: {gaps[0]['text'][:60]}" + (f" (+{len(gaps) - 1})" if len(gaps) > 1 else "")
+    return title, "The skill had no branch for these during real testing:\n\n" + "\n".join(f"- {g['text']}" for g in gaps)
+
+
+def fit(items, render, limit=FORM_LIMIT):
+    """The longest run of whole items, in order, whose rendered body fits the limit. Never cuts an item."""
+    n = 0
+    while n < len(items) and len(render(items[:n + 1])) <= limit:
+        n += 1
+    return items[:n]
+
+
+def send_in_browser(bundle, repo, changes, confirms, gaps, credit):
+    """No GitHub CLI: one pre-filled issue per send, holding whole items only. What it holds is marked "submit" (offered
+    again after SUBMIT_DAYS unless it reaches the skill); the rest stays in the outbox for the next send."""
+    if changes or confirms:
+        both = [("c", c) for c in confirms] + [("i", i) for i in changes]
+        render = lambda part: body_of([x for k, x in part if k == "i"], [x for k, x in part if k == "c"], credit) + ISSUE_NOTE
+        part = fit(both, render)
+        if not part:
+            sys.exit(f"Not sent: {both[0][1]['id']} alone is longer than the issue form takes. Shorten it with "
+                     "`contribute preview '{\"text\": {...}}'` or keep it with `contribute private <id>`.")
+        took_i, took_c = [x for k, x in part if k == "i"], [x for k, x in part if k == "c"]
+        title = "Learned: " + changelog_entry(took_i, took_c, None).split(": ", 1)[1].rstrip(".")
+        url = issue_in_browser(repo, title, render(part))
+        append_jsonl("shared.jsonl", [{"id": x["id"], "state": "submit", "url": url} for x in took_i + took_c])
+        archive(bundle, took_i, took_c)
+        left_i = [i for i in changes if i not in took_i]
+        left_c = [c for c in confirms if c not in took_c]
+        bundle["items"], bundle["confirms"] = left_i + gaps, left_c
+        if left_i or left_c:
+            finish_outbox(bundle)
+            rest = len(both) - len(part)
+            print(f"This issue holds {len(part)} of {len(both)}; {rest} {'stays' if rest == 1 else 'stay'} waiting. Press 'Submit new "
+                  "issue', then run `contribute send` again for the next part.")
+            return
+    if gaps:
+        part = fit(gaps, lambda g: gaps_issue(g)[1])
+        if part:
+            url = issue_in_browser(repo, *gaps_issue(part))
+            append_jsonl("shared.jsonl", [{"id": g["id"], "state": "submit", "url": url} for g in part])
+            archive(bundle, part)
+            print("Gaps: press 'Submit new issue' to send them.")
+        bundle["items"], bundle["confirms"] = [g for g in gaps if g not in part], []
+    finish_outbox(bundle)
 
 
 def issue_in_browser(repo, title, body):
-    url = f"https://github.com/{repo}/issues/new?" + urllib.parse.urlencode({"title": title, "body": body[:6000]})
+    url = f"https://github.com/{repo}/issues/new?" + urllib.parse.urlencode({"title": title, "body": body})
     webbrowser.open(url)
     print("Opened a pre-filled issue in the browser. The user presses 'Submit new issue' to send it.")
     return url
 
 
+def said(step, r):
+    """One line for a failed step, in the tool's own words."""
+    words = (r.stderr or r.stdout or "").strip().splitlines()
+    return f"{step} failed: {words[-1] if words else 'no message (exit ' + str(r.returncode) + ')'}"
+
+
+def with_body(args, body, cwd=None, timeout=120):
+    """Run gh with a long body from a file: a command line has a length limit (about 32,000 characters on Windows)."""
+    fd, path = tempfile.mkstemp(suffix=".md")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(body)
+        return run(args + ["--body-file", path], cwd=cwd, timeout=timeout)
+    finally:
+        os.remove(path)
+
+
+def gh_issue(repo, title, body):
+    r = with_body(["gh", "issue", "create", "--repo", repo, "--title", title], body)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip().splitlines()[-1], None
+    return None, said("Opening the issue", r)
+
+
+def open_pr(repo, head):
+    """The open pull request for this branch, if there is one (a slow create can succeed after the wait ends)."""
+    r = run(["gh", "pr", "list", "--repo", repo, "--head", head.split(":")[-1], "--state", "open", "--json", "url", "--jq", ".[0].url"])
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip().startswith("http") else None
+
+
 def pull_request(repo, items, me, confirms=(), credit="anonymous"):
+    """(url, None) once the pull request is open, or (None, "<step> failed: <the tool's words>"). The branch name comes from
+    the items, so a retry of the same send updates the same branch and reuses its pull request."""
     login, uid = me
     owner = repo.split("/")[0]
     work = tempfile.mkdtemp(prefix="kinfind-qa-")
     git = ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
+    branch = f"learned/{today()}-{hashlib.sha1(''.join(i['id'] for i in list(items) + list(confirms)).encode()).hexdigest()[:6]}"
     try:
-        if run(git + ["clone", "--quiet", f"https://github.com/{repo}.git", work], timeout=120).returncode:
-            return None
-        branch = f"learned/{today()}-{hashlib.sha1(''.join(i['id'] for i in list(items) + list(confirms)).encode()).hexdigest()[:6]}"
+        r = run(git + ["clone", "--quiet", f"https://github.com/{repo}.git", work], timeout=120)
+        if r.returncode:
+            return None, said("Copying the main skill", r)
         run(["git", "checkout", "-q", "-b", branch], cwd=work)
         entry = apply(work, items, login if credit == "github" else None, confirms)
         run(["git", "add", "-A"], cwd=work)
         email = f"{uid}+{login}@users.noreply.github.com"  # contributors' own email stays private
-        if run(["git", "-c", f"user.name={login}", "-c", f"user.email={email}", "commit", "-q", "-m",
-                entry[2:]], cwd=work).returncode:
-            return None
+        r = run(["git", "-c", f"user.name={login}", "-c", f"user.email={email}", "commit", "-q", "-m", entry[2:]], cwd=work)
+        if r.returncode:
+            return None, said("Saving the change", r)
         remote, head = "origin", branch
         if login.lower() != owner.lower():
-            if run(["gh", "repo", "fork", repo, "--clone=false"], timeout=120).returncode:
-                return None
-            fork = f"https://github.com/{login}/{repo.split('/')[1]}.git"
-            run(["git", "remote", "add", "fork", fork], cwd=work)
+            r = run(["gh", "repo", "fork", repo, "--clone=false"], timeout=120)
+            if r.returncode:
+                return None, said("Making your copy of the repository", r)
+            run(["git", "remote", "add", "fork", f"https://github.com/{login}/{repo.split('/')[1]}.git"], cwd=work)
             remote, head = "fork", f"{login}:{branch}"
-        if run(git + ["push", "-q", remote, branch], cwd=work, timeout=120).returncode:
-            return None
-        r = run(["gh", "pr", "create", "--repo", repo, "--head", head, "--title", entry[2:].rstrip("."),
-                 "--body", "Lessons learned while testing, sent by the skill after the contributor approved the text.\n\n"
-                 + body_of(items, confirms) + "\n- [x] Scrubbed of product names and private words\n- [x] CHANGELOG line added"], cwd=work)
-        return r.stdout.strip().splitlines()[-1] if r.returncode == 0 and r.stdout.strip() else None
+        r = run(git + ["push", "-q", "--force", remote, branch], cwd=work, timeout=120)  # a retry updates its own branch
+        if r.returncode:
+            return None, said(f"Sending branch {branch}", r)
+        url = open_pr(repo, head)
+        if url:
+            return url, None
+        r = with_body(["gh", "pr", "create", "--repo", repo, "--head", head, "--title", entry[2:].rstrip(".")],
+                      "Lessons learned while testing, sent by the skill after the contributor approved the text.\n\n"
+                      + body_of(items, confirms) + "\n- [x] Scrubbed of product names and private words\n- [x] CHANGELOG line added",
+                      cwd=work)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip().splitlines()[-1], None
+        url = open_pr(repo, head)  # made after all, e.g. the answer came after the wait
+        return (url, None) if url else (None, said(f"Opening the pull request (branch {branch} is on GitHub; "
+                                                    "the next send reuses it)", r))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

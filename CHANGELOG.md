@@ -2,6 +2,9 @@
 
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
+## 2026-12-26
+- **Sharing never loses part of a batch any more.** A big share (about 80 items on Windows) used to fail on the command-line length limit; Kinfind then opened a browser issue cut to 6,000 characters without saying so, blamed the GitHub sign-in, and marked everything sent, so the rest was never offered again. Now the text goes to GitHub as a file. If a step still fails, `contribute send` stops, says which step in GitHub's own words, marks nothing sent and keeps the approved text for a retry; a retry updates the same branch and finds a pull request made after the wait. Without the GitHub CLI, each browser issue holds whole items up to the form's limit and says how many stay waiting for the next send; items in it count as "waiting for you to submit" and come back after 14 days if they never reach the skill.
+
 ## 2026-12-23
 - Android, Network in the background: the VPN tip now says what was seen: after a phone restart the VPN app didn't come back until opened by hand (it said "with no restart" before).
 - **No more copies of the same tip.** Two sessions can record one platform limit in different words, and both copies then show up in every change check. Now `improve` stops when a new tip is close to one already there and prints the closest, so whoever saves it judges: `"replaces": "<the start of your old tip>"` puts the new wording in the old tip's place (the old words are kept in `learned.jsonl` to undo), `"different": true` saves it as a separate limit. Only your own tips can be replaced, never the skill's. And when the skill already has one of your tips (taken in from your share, or in nearly the same words), `tips` and `find` show it once, from the skill, and say how many of yours they left out; your own file keeps them.
