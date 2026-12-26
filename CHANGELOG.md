@@ -3,6 +3,7 @@
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
 ## 2026-12-26
+- **Sharing never loses part of a batch any more.** A big share (about 80 items on Windows) used to fail on the command-line length limit; Kinfind then opened a browser issue cut to 6,000 characters without saying so, blamed the GitHub sign-in, and marked everything sent, so the rest was never offered again. Now the text goes to GitHub as a file. If a step still fails, `contribute send` stops, says which step in GitHub's own words, marks nothing sent and keeps the approved text for a retry; a retry updates the same branch and finds a pull request made after the wait. Without the GitHub CLI, each browser issue holds whole items up to the form's limit and says how many stay waiting for the next send; items in it count as "waiting for you to submit" and come back after 14 days if they never reach the skill.
 - Learned from @dAVinci080: 31 lessons, 48 tips and 1 confirmation.
 
 ## 2026-12-23

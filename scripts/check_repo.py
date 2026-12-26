@@ -4,6 +4,9 @@ import datetime
 import glob
 import json
 import os
+import io
+import contextlib
+import urllib.parse
 import re
 import shutil
 import subprocess
@@ -421,9 +424,93 @@ def unit_test():
         bad("unit-test", f"marketplace() outside the plugin cache should be kinfind-qa: {share.marketplace()}")
 
 
+
+def send_test():
+    """contribute send with GitHub faked: a long body goes as a file, a failing step stops and names itself with nothing
+    marked sent, a retry reuses the branch and a late pull request, and the browser route never cuts an item."""
+    import types
+    saved = {k: getattr(share, k) for k in ("run", "gh_login", "apply", "HOME", "OFFLINE", "webbrowser")}
+    home = tempfile.mkdtemp()
+    calls, script, opened = [], [], []
+
+    def fake_run(cmd, cwd=None, timeout=60):
+        if "--body-file" in cmd:
+            cmd = cmd + ["<" + open(cmd[cmd.index("--body-file") + 1], encoding="utf-8").read() + ">"]
+        calls.append(cmd)
+        for match, code, out, err in script:
+            if all(m in cmd for m in match):
+                return subprocess.CompletedProcess(cmd, code, out, err)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    def bundle(n, size):
+        items = [{"id": f"T{k}", "kind": "tip", "area": "android", "topic": "T", "text": f"Tip {k} " + "plain words " * (size // 12), "evidence": "e"}
+                 for k in range(n)]
+        os.makedirs(os.path.join(home, "outbox"), exist_ok=True)
+        json.dump({"blocked": [], "made": share.today(), "upstream": "owner/repo", "items": items, "confirms": []},
+                  open(share.outbox(), "w", encoding="utf-8"))
+
+    def shared():
+        path = os.path.join(home, "shared.jsonl")
+        return [json.loads(l) for l in open(path, encoding="utf-8")] if os.path.exists(path) else []
+
+    def send():
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                share.send([])
+            return ""
+        except SystemExit as e:
+            return str(e)
+    try:
+        share.run, share.HOME, share.OFFLINE = fake_run, home, False
+        share.apply = lambda work, items, who, confirms=(): "- Learned from a tester: tips."
+        share.webbrowser = types.SimpleNamespace(open=lambda url: opened.append(url))
+        share.gh_login = lambda: ("tester", "1")
+        # 1. today's size: the body goes as a file, no argument near the command-line limit
+        bundle(80, 500)
+        script[:] = [(["pr", "create"], 0, "https://github.com/owner/repo/pull/9\n", "")]
+        out = send()
+        if out or not any("--body-file" in c for c in calls) or max(len(a) for c in calls for a in c if not a.startswith("<")) > 2000:
+            bad("send-test", f"a long pull request must pass its body as a file: {out[:200]}")
+        if len([r for r in shared() if r["state"] == "sent"]) != 80 or os.path.exists(share.outbox()):
+            bad("send-test", "a delivered send marks every item sent and clears the outbox")
+        # 2. a failing step stops, names itself in the tool's words, marks nothing, keeps the approved text
+        if os.path.exists(os.path.join(home, "shared.jsonl")): os.remove(os.path.join(home, "shared.jsonl"))
+        bundle(3, 50)
+        calls.clear()
+        script[:] = [(["push"], 1, "", "remote: Permission denied\n")]
+        out = send()
+        if "Sending branch" not in out or "Permission denied" not in out or shared() or not os.path.exists(share.outbox()):
+            bad("send-test", f"a failed push must say so, mark nothing and keep the outbox: {out[:200]}")
+        if any("issues/new" in u for u in opened):
+            bad("send-test", "with the CLI signed in, a failure must not fall back to the browser")
+        if not any("push" in c and "--force" in c for c in calls):
+            bad("send-test", "the push must update the branch, so a retry of the same send reuses it")
+        # 3. a pull request made after the wait is found, not sent twice
+        script[:] = [(["pr", "create"], 1, "", "timed out\n"), (["pr", "list"], 0, "https://github.com/owner/repo/pull/10\n", "")]
+        out = send()
+        if out or not any(r.get("url", "").endswith("/pull/10") for r in shared()):
+            bad("send-test", f"a pull request that exists after a failed create must be used: {out[:200]}")
+        # 4. no CLI: one browser issue with whole items only; the rest waits; items come back after SUBMIT_DAYS
+        if os.path.exists(os.path.join(home, "shared.jsonl")): os.remove(os.path.join(home, "shared.jsonl"))
+        share.gh_login = lambda: None
+        bundle(3, 2500)
+        script[:] = []
+        out = send()
+        body = urllib.parse.parse_qs(urllib.parse.urlparse(opened[-1]).query)["body"][0]
+        left = json.load(open(share.outbox(), encoding="utf-8"))["items"] if os.path.exists(share.outbox()) else []
+        if body.count("### tip") != 2 or ("plain words " * (2500 // 12)).rstrip() not in body or [i["id"] for i in left] != ["T2"]:
+            bad("send-test", f"the browser issue must hold whole items up to the limit and keep the rest: {len(body)} chars, left {left}")
+        if {r["state"] for r in shared()} != {"submit"} or "CLI isn't set up" not in body:
+            bad("send-test", "items in a browser issue are 'submit', not sent, and the note says why the form was used")
+    finally:
+        for k, v in saved.items():
+            setattr(share, k, v)
+        shutil.rmtree(home, ignore_errors=True)
+
+
 if __name__ == "__main__":
     base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv and len(sys.argv) > sys.argv.index("--base") + 1 else ""
-    for step in (formats, header, confirmations, privacy, duplicates, lambda: changelog(base), unit_test, self_test):
+    for step in (formats, header, confirmations, privacy, duplicates, lambda: changelog(base), unit_test, send_test, self_test):
         step()
     if problems:
         print("FAILED\n- " + "\n- ".join(problems))
