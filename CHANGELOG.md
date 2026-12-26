@@ -2,6 +2,9 @@
 
 Newest first. There are no version numbers: every merge reaches users, and this says what changed.
 
+## 2026-12-26
+- Learned from @dAVinci080: 31 lessons, 48 tips and 1 confirmation.
+
 ## 2026-12-23
 - Android, Network in the background: the VPN tip now says what was seen: after a phone restart the VPN app didn't come back until opened by hand (it said "with no restart" before).
 - **No more copies of the same tip.** Two sessions can record one platform limit in different words, and both copies then show up in every change check. Now `improve` stops when a new tip is close to one already there and prints the closest, so whoever saves it judges: `"replaces": "<the start of your old tip>"` puts the new wording in the old tip's place (the old words are kept in `learned.jsonl` to undo), `"different": true` saves it as a separate limit. Only your own tips can be replaced, never the skill's. And when the skill already has one of your tips (taken in from your share, or in nearly the same words), `tips` and `find` show it once, from the skill, and say how many of yours they left out; your own file keeps them.

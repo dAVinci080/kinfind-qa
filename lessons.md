@@ -46,3 +46,34 @@ Personal taste (ticket style, who decides what) belongs in your own `preferences
 - Make test states with debug-only hooks inside the app (preview an alert, simulate a setting, point at a fake server) instead of hand-editing saved data, and check that the release build has none of them.
 - Before a test that changes saved data, back it up, and restore it exactly afterwards.
 - Check that turning a scheduled job off cancels the real trigger (the system alarm or job), not just a flag in the app.
+- After every setup step in a test, read the state back from the test server or app before running the check; never assume a control call worked.
+- Before writing any total into a document, add it up from the source tables it summarises, and say what is included.
+- Before logging, read the saved plan's checks back and map each result to its check by its text; after logging, compare the finish grid line by line with the evidence
+- Strip NUL bytes (tr -d '\000') or use grep -a whenever reading an app log in a runner
+- Assert only on fields the log actually records (check the event's fields first), send one setup change per control call, and read the server state back and assert it before running the check (abort on a setup mismatch)
+- For every address or URL a person can enter, test the forms real people paste: copied from the browser (with #page, ?query, /path, trailing slash), without https, with spaces; and add them to the sandbox test list
+- After any change to how something looks, also check the real rendered screen (screenshot) before saying it works; a behaviour test that clicks and reads answers cannot see a broken look. Treat a load error that was swallowed or only logged as a failed test.
+- Copy positional arguments into named locals before passing a condition string to an eval-based check helper; send an explicit value (e.g. off) to turn a server switch off, since query parsing may drop empty values.
+- In PowerShell test scripts, give helpers Verb-Noun names (Set-Result), never one-letter names: built-in aliases win over functions silently.
+- Key result tables by text ("$n"), never by a bare number, in PowerShell ordered dictionaries.
+- Read every output file a test checks with its real encoding (UTF-8), and confirm a text failure with an independent reader before reporting it.
+- Never resize, maximize or click a window between the event and a focus check; take the focus reading first.
+- Write plain words (test1, test2) into test files over adb, or push a prepared file; read the file back before asserting on its content
+- Match non-empty texts (text="[^"]+") when collecting what a screen shows
+- When checking a screenshot after a look change, read the whole card top to bottom as the user would and list every label it shows; anything said twice, or a new label that repeats an old one, is a finding before reporting it works.
+- When a hover or state look is reported, first write down the expected direction (darker or lighter, which colour at rest and on hover) and compare the measured colours with that, before testing for timing or stuck states.
+- When a user reports a hover or state look as wrong or stuck, first establish which colour they see at rest and which under the pointer, and compare with the real colours, before guessing a cause.
+- When something waited unseen, check every place meant to show it (status dots, counts, badges, alerts on every device) and treat each one that stayed silent as part of the bug.
+- Copy arguments into named locals before any set -- inside a shell helper
+- When a test stops a shared long-running helper, leave its state as a normal close would (write the closed marker, or restart it) and check that no real request is waiting before and after; never let a forced stop look like a running helper.
+- For anything cleaned up per session, user or source, test the overlap: a second event from the same source while the first is still open must not close or clear the first.
+- When a test changes a live setting, save the original to a file before changing it, and have every run start by restoring any saved original it finds; after any interrupted run, check the live settings before reporting.
+- Test a tool people are using on a separate copy with its own settings and data. If it must touch the live copy, restore every changed setting and remove every test item in a step that runs even when the test is stopped, and check the live copy after any stopped run.
+- Never run tests on the copy the person is using: give the product a separate test copy (own data folder, settings, lock and a window titled TEST) and point every test at it; check after any stopped run that the live copy has no test data and its settings are unchanged.
+- Test every control in every state it can be in, especially the common one where there is nothing for it to do; a click must always give a visible result or not look clickable.
+- Before building a chosen sketch option, restate it against everything the person already said about that feature; where the caption and their words differ, follow their words or ask, and never resize or move windows they did not ask to change.
+- When a check reads values from a JSON log, unescape \/ before using them; when it matches screen-dump text, match the XML-escaped form (&amp;, &quot;) and escape regex characters such as ( ) in labels. Dry-run each such check so it can fail.
+- Every test ends by finishing or handing back everything it started (requests, child processes), and starts by clearing what an earlier run left; before blaming a stall on the product, check whether the product heartbeat really paused.
+- Log the version read from the package or build itself, never a hand-typed one, so a log line proves which build is running after an update.
+- A test cleanup closes everything the test copy can start (every helper window, not only the one under test), and the last screenshot of a session is checked for leftover test items.
+- For anything that shows another program state, test what happens when that program closes or crashes mid-task: the display must hide or reset, not keep showing the last state.
